@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark-fantasy" data-layout="split">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Tabletop — Guilenor | Mockup Interativo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700;900&family=Cinzel:wght@500;600;700;800&family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Barra discreta do protótipo (some na 2ª janela dos jogadores ou em Tela Cheia) -->
+  <header class="proto-bar" id="protoBar">
+    <div class="proto-brand">
+      <span class="proto-sigil" aria-hidden="true">✦</span>
+      <div>
+        <span class="proto-title">Tabletop — Guilenor</span>
+        <span class="proto-badge">Protótipo de Alinhamento</span>
+      </div>
+    </div>
+
+    <div class="proto-controls">
+      <!-- Modo de visualização do mockup -->
+      <div class="segmented" role="group" aria-label="Modo de visualização">
+        <button class="seg-btn active" data-layout-btn="split" title="Mostra as duas telas ao mesmo tempo para demonstração">
+          <span>⊞</span> 2 Telas (Demo)
+        </button>
+        <button class="seg-btn" data-layout-btn="player" title="Apenas o monitor principal dos jogadores">
+          <span>📺</span> Tela Jogadores
+        </button>
+        <button class="seg-btn" data-layout-btn="gm" title="Apenas o painel secundário do mestre">
+          <span>🎛️</span> Tela Mestre
+        </button>
+      </div>
+
+      <!-- Comparador de Estilo Visual -->
+      <div class="segmented theme-switch" role="group" aria-label="Estilo visual">
+        <button class="seg-btn active" data-theme-btn="dark-fantasy" title="Pedra escura, ouro envelhecido e estilo Foundry">
+          ⚔️ Fantasia Sombria
+        </button>
+        <button class="seg-btn" data-theme-btn="parchment" title="Pergaminho iluminado, couro e tons quentes do deserto">
+          📜 Pergaminho
+        </button>
+      </div>
+
+      <button class="proto-action" id="openSecondWindowBtn" title="Abre a Tela dos Jogadores em uma nova janela sincronizada">
+        ↗ 2ª Janela
+      </button>
+      <button class="proto-action icon-only" id="toggleFullscreenBtn" title="Modo apresentação sem barra superior (ESC para sair)">
+        ⛶
+      </button>
+    </div>
+  </header>
+
+  <!-- Botão flutuante para restaurar barra quando oculta -->
+  <button class="exit-zen-btn" id="exitZenBtn" title="Voltar aos controles do mockup">
+    ✕ Sair da Tela Cheia
+  </button>
+
+  <!-- Área Principal do Mockup -->
+  <main class="workspace" id="workspace">
+
+    <!-- =========================================================
+         TELA PRINCIPAL — VISÃO DOS JOGADORES (MONITOR EXTERNO)
+    ========================================================== -->
+    <section class="screen-frame player-screen-frame" id="playerScreenFrame" aria-label="Tela Principal dos Jogadores">
+      <div class="monitor-label">
+        <span class="live-dot"></span>
+        <strong>Tela Principal — Visão dos Jogadores</strong>
+        <span class="monitor-sub">Monitor / TV da Mesa</span>
+      </div>
+
+      <div class="player-viewport" id="playerViewport">
+        <!-- Moldura ornamental de RPG -->
+        <div class="rpg-frame-corners" aria-hidden="true">
+          <span class="corner tl"></span>
+          <span class="corner tr"></span>
+          <span class="corner bl"></span>
+          <span class="corner br"></span>
+        </div>
+
+        <!-- Cabeçalho RPG (substitui as barras do Canva) -->
+        <div class="player-hud-top" id="playerHudTop">
+          <div class="hud-left-emblem">
+            <span class="hud-mode-pill" id="playerModePill">⚔️ Combate</span>
+            <span class="hud-round-pill" id="playerRoundPill">Rodada 1</span>
+          </div>
+
+          <div class="hud-title-crest">
+            <span class="crest-ornament">❖</span>
+            <div class="crest-text">
+              <h1 class="crest-main">Tabletop — Guilenor</h1>
+              <p class="crest-sub" id="playerSceneTitle">Emboscada no Desfiladeiro</p>
+            </div>
+            <span class="crest-ornament">❖</span>
+          </div>
+
+          <div class="hud-right-emblem">
+            <span class="hud-active-turn-mini" id="playerActiveTurnMini">Turno: Lyra</span>
+          </div>
+        </div>
+
+        <!-- Corpo da Tela dos Jogadores: Palco + Ordem do Turno -->
+        <div class="player-body" id="playerBody">
+          <!-- Palco do Mapa ou Cena -->
+          <div class="player-stage-wrap" id="playerStageWrap">
+            <!-- MODO COMBATE: Mapa + Grade + Tokens + VFX -->
+            <div class="battle-stage" id="playerBattleStage">
+              <img class="stage-map-img" id="playerMapImg" src="assets/map-deserto.jpg" alt="Mapa de Combate" draggable="false" />
+              <div class="stage-grid-overlay" id="playerGridOverlay"></div>
+              <div class="stage-ambient-layer" id="playerAmbientLayer" aria-hidden="true"></div>
+              <div class="stage-tokens-layer" id="playerTokensLayer"></div>
+              <div class="stage-bursts-layer" id="playerBurstsLayer"></div>
+            </div>
+
+            <!-- MODO CENA / LORE: Ilustração em tela cheia -->
+            <div class="lore-stage hidden" id="playerLoreStage">
+              <img class="lore-scene-img" id="playerLoreImg" src="assets/scene-caravana.jpg" alt="Cena de Guilenor" draggable="false" />
+              <div class="lore-vignette"></div>
+              <div class="lore-particles" id="loreParticles" aria-hidden="true"></div>
+              <div class="lore-caption-card">
+                <span class="lore-tag" id="playerLoreTag">Local de Guilenor</span>
+                <h2 class="lore-title" id="playerLoreTitle">Oásis da Caravana</h2>
+                <p class="lore-desc" id="playerLoreDesc">As lanternas do mercado brilham sob os monólitos antigos enquanto viajantes trocam histórias e relíquias.</p>
+              </div>
+            </div>
+
+            <!-- Banner cinemático de troca de turno -->
+            <div class="turn-announcement" id="turnAnnouncement" aria-live="polite">
+              <span class="turn-ann-label">Vez de Agir</span>
+              <strong class="turn-ann-name" id="turnAnnName">Lyra, a Espadachim</strong>
+            </div>
+
+            <!-- Cortina de Pausa / Transmissão Oculta -->
+            <div class="curtain-overlay hidden" id="playerCurtain">
+              <div class="curtain-emblem">
+                <div class="curtain-sigil">✦</div>
+                <h2>Guilenor</h2>
+                <p>O Mestre está preparando a próxima cena...</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Barra Lateral Direita: ORDEM DO TURNO (fiel à imagem do cliente) -->
+          <aside class="turn-rail" id="playerTurnRail" aria-label="Ordem do Turno">
+            <div class="turn-rail-header">
+              <span class="rail-deco">⸻</span>
+              <h2>Ordem do Turno</h2>
+              <span class="rail-round" id="railRoundLabel">Rodada 1</span>
+            </div>
+            <ol class="turn-rail-list" id="playerTurnList"></ol>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         TELA SECUNDÁRIA — PAINEL DO MESTRE & BANCO DE DADOS
+    ========================================================== -->
+    <section class="screen-frame gm-screen-frame" id="gmScreenFrame" aria-label="Painel Secundário do Mestre">
+      <div class="monitor-label gm-label">
+        <span class="gm-dot"></span>
+        <strong>Tela Secundária — Painel do Mestre &amp; Biblioteca</strong>
+        <span class="monitor-sub">Monitor Exclusivo do Mestre</span>
+        <div class="gm-quick-actions">
+          <button class="mini-btn" id="curtainToggleBtn" title="Oculta o mapa na tela dos jogadores enquanto você prepara a cena">
+            🎭 Cortina: OFF
+          </button>
+          <button class="mini-btn accent" id="nextTurnQuickBtn" title="Avança para o próximo personagem na Ordem do Turno">
+            ▶ Próximo Turno
+          </button>
+        </div>
+      </div>
+
+      <div class="gm-desk" id="gmDesk">
+        <!-- COLUNA 1: MINI BIBLIOTECA (BANCO DE DADOS DO CANVA) -->
+        <aside class="gm-panel gm-library">
+          <div class="panel-head">
+            <h3>📚 Mini Biblioteca</h3>
+            <button class="btn-upload" id="openImportModalBtn" title="Importar PNG/JPG exportado do Canva">
+              + Importar
+            </button>
+          </div>
+
+          <div class="lib-tabs" role="tablist">
+            <button class="lib-tab active" data-lib-tab="maps">Mapas</button>
+            <button class="lib-tab" data-lib-tab="scenes">Cenas / Lore</button>
+            <button class="lib-tab" data-lib-tab="tokens">Tokens</button>
+          </div>
+
+          <div class="lib-hint" id="libHint">
+            Clique em um mapa para projetar instantaneamente na tela dos jogadores.
+          </div>
+
+          <div class="lib-grid" id="libGrid"></div>
+        </aside>
+
+        <!-- COLUNA 2: MESA DE CONTROLE DO MESTRE (ARRASTAR TOKENS & GRADE) -->
+        <div class="gm-panel gm-board-panel">
+          <div class="panel-head">
+            <div class="board-head-left">
+              <h3 id="gmBoardHeading">🗺️ Mesa ao Vivo — Emboscada no Desfiladeiro</h3>
+              <span class="live-pill">TRANSMITINDO</span>
+            </div>
+            <div class="board-tools">
+              <button class="tool-chip active" id="snapGridBtn" title="Encaixar tokens automaticamente nos quadrados da grade">
+                🧲 Grade Magnética
+              </button>
+              <button class="tool-chip" id="pingModeBtn" title="Clique no mapa para enviar um sinal visual aos jogadores">
+                ◎ Ping
+              </button>
+            </div>
+          </div>
+
+          <div class="gm-stage-container" id="gmStageContainer">
+            <!-- Mesa interativa (Modo Combate) -->
+            <div class="gm-battle-stage" id="gmBattleStage">
+              <img class="stage-map-img" id="gmMapImg" src="assets/map-deserto.jpg" alt="Mapa no painel do mestre" draggable="false" />
+              <div class="stage-grid-overlay" id="gmGridOverlay"></div>
+              <div class="stage-tokens-layer" id="gmTokensLayer"></div>
+              <div class="stage-bursts-layer" id="gmBurstsLayer"></div>
+            </div>
+
+            <!-- Prévia da Cena / Lore quando em modo narrativa -->
+            <div class="gm-lore-preview hidden" id="gmLorePreview">
+              <img id="gmLorePreviewImg" src="assets/scene-caravana.jpg" alt="Prévia da cena" />
+              <div class="gm-lore-overlay">
+                <span class="live-pill">CENA DE LORE NO AR</span>
+                <h4 id="gmLorePreviewTitle">Oásis da Caravana</h4>
+                <p>Os jogadores estão vendo esta ilustração em tela cheia. Escolha um Mapa de Combate na biblioteca para voltar ao tabuleiro tático.</p>
+                <div class="gm-lore-edit-row">
+                  <label>
+                    Título na tela:
+                    <input type="text" id="loreTitleInput" value="Oásis da Caravana" />
+                  </label>
+                  <label>
+                    Subtítulo / Legenda:
+                    <input type="text" id="loreDescInput" value="As lanternas do mercado brilham sob os monólitos antigos enquanto viajantes trocam histórias e relíquias." />
+                  </label>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Barra inferior da Mesa: Controles de Grade e Cena -->
+          <div class="gm-board-footer">
+            <label class="control-inline">
+              <input type="checkbox" id="gridToggleCheck" />
+              <span>Grade do Sistema</span>
+            </label>
+
+            <label class="control-inline slider-inline" title="Ajusta a quantidade de colunas da grade para casar com o mapa">
+              <span>Colunas: <strong id="gridColsVal">18</strong></span>
+              <input type="range" id="gridColsSlider" min="10" max="28" value="18" />
+            </label>
+
+            <label class="control-inline slider-inline" title="Transparência das linhas da grade">
+              <span>Opacidade</span>
+              <input type="range" id="gridOpacitySlider" min="10" max="80" value="35" />
+            </label>
+
+            <label class="control-inline">
+              <input type="checkbox" id="showTurnRailCheck" checked />
+              <span>Exibir Ordem do Turno</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- COLUNA 3: INSPETOR DE TOKEN + VFX + ORDEM DO TURNO MANUAL -->
+        <aside class="gm-panel gm-inspector-panel">
+          <div class="inspector-tabs" role="tablist">
+            <button class="insp-tab active" data-insp-tab="token">✨ Token &amp; VFX</button>
+            <button class="insp-tab" data-insp-tab="turns">⏳ Ordem do Turno</button>
+          </div>
+
+          <!-- ABA 1: Inspetor de Token & Efeitos Visuais -->
+          <div class="insp-pane active" id="inspPaneToken">
+            <div class="selected-token-card" id="selectedTokenCard">
+              <!-- preenchido via JS -->
+            </div>
+
+            <div class="insp-section" id="tokenControlsSection">
+              <div class="insp-label">Tamanho na Grade</div>
+              <div class="size-pills" id="tokenSizePills">
+                <button class="size-pill" data-size="0.75">Peq.</button>
+                <button class="size-pill active" data-size="1">1×1</button>
+                <button class="size-pill" data-size="2">2×2</button>
+                <button class="size-pill" data-size="3">3×3</button>
+              </div>
+
+              <div class="insp-label">Efeitos Visuais Contínuos (Auras / Status)</div>
+              <div class="vfx-grid" id="vfxToggleGrid">
+                <button class="vfx-chip" data-vfx="fire">🔥 Fogo</button>
+                <button class="vfx-chip" data-vfx="arcane">⚡ Arcano</button>
+                <button class="vfx-chip" data-vfx="poison">☠️ Veneno</button>
+                <button class="vfx-chip" data-vfx="shield">🛡️ Escudo</button>
+                <button class="vfx-chip" data-vfx="bleed">🩸 Ferido</button>
+                <button class="vfx-chip" data-vfx="defeated">💀 Derrotado</button>
+              </div>
+
+              <div class="insp-label">Disparar Efeito Instantâneo na Tela</div>
+              <div class="burst-grid" id="vfxBurstGrid">
+                <button class="burst-btn dmg" data-burst="damage">⚔️ Dano</button>
+                <button class="burst-btn fire" data-burst="fireball">💥 Explosão</button>
+                <button class="burst-btn arcane" data-burst="arcane">✨ Magia</button>
+                <button class="burst-btn heal" data-burst="heal">💚 Cura</button>
+              </div>
+
+              <div class="insp-footer-actions">
+                <button class="mini-btn" id="toggleInTurnBtn">+ Na Ordem do Turno</button>
+                <button class="mini-btn danger" id="removeTokenBtn">Remover do Mapa</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- ABA 2: Ordem do Turno (Controle Manual — Dados Físicos) -->
+          <div class="insp-pane" id="inspPaneTurns">
+            <div class="turns-note">
+              🎲 <strong>Dados físicos na mesa:</strong> anote o resultado ou reordene manualmente com ↑ / ↓.
+            </div>
+
+            <div class="turns-controls-top">
+              <button class="btn-primary-rpg" id="nextTurnBtn">▶ Próximo Turno</button>
+              <button class="mini-btn" id="resetRoundBtn" title="Voltar para Rodada 1">↺ Rodada 1</button>
+            </div>
+
+            <ul class="gm-turn-list" id="gmTurnList"></ul>
+
+            <div class="turns-add-row">
+              <select id="addTurnTokenSelect" aria-label="Adicionar token à ordem do turno"></select>
+              <button class="mini-btn" id="addTurnTokenBtn">+ Adicionar</button>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal de Importação do Canva / PC (funciona com imagens reais!) -->
+  <div class="modal-backdrop hidden" id="importModal" role="dialog" aria-modal="true" aria-labelledby="importModalTitle">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="importModalTitle">📥 Importar Imagem do Canva / Computador</h3>
+        <button class="modal-close" id="closeImportModalBtn" aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="modal-desc">
+          Teste agora com qualquer PNG ou JPG exportado do Canva! A imagem entra imediatamente na Mini Biblioteca durante a demonstração.
+        </p>
+
+        <label class="dropzone" id="importDropzone">
+          <input type="file" id="importFileInput" accept="image/*" hidden />
+          <div class="dropzone-inner" id="dropzoneInner">
+            <span class="dz-icon">🖼️</span>
+            <strong>Clique para escolher ou arraste uma imagem aqui</strong>
+            <span>PNG (transparente) ou JPG</span>
+          </div>
+          <img class="dz-preview hidden" id="importPreviewImg" alt="Prévia do arquivo" />
+        </label>
+
+        <div class="form-row">
+          <label>
+            Nome na biblioteca
+            <input type="text" id="importNameInput" placeholder="Ex.: Escorpião Gigante ou Taverna" />
+          </label>
+          <label>
+            Categoria
+            <select id="importCategorySelect">
+              <option value="token">Token (Personagem / Monstro)</option>
+              <option value="map">Mapa de Combate</option>
+              <option value="scene">Cena / Lore (Tela Cheia)</option>
+            </select>
+          </label>
+        </div>
+
+        <div class="form-row" id="importTokenExtras">
+          <label>
+            Cor da moldura do token
+            <input type="color" id="importBorderColor" value="#d4a656" />
+          </label>
+          <label class="checkbox-label">
+            <input type="checkbox" id="importCircularCheck" checked />
+            <span>Aplicar recorte circular RPG</span>
+          </label>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button class="mini-btn" id="cancelImportBtn">Cancelar</button>
+        <button class="btn-primary-rpg" id="confirmImportBtn" disabled>Adicionar à Biblioteca</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>

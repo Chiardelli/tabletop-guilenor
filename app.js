@@ -6,19 +6,75 @@
   'use strict';
 
   const VFX_META = {
-    fire:     { icon: '🔥', label: 'Fogo' },
-    arcane:   { icon: '⚡', label: 'Arcano' },
-    poison:   { icon: '☠️', label: 'Veneno' },
-    shield:   { icon: '🛡️', label: 'Escudo' },
-    bleed:    { icon: '🩸', label: 'Ferido' },
-    defeated: { icon: '💀', label: 'Derrotado' }
+    agarrado:     { icon: '✊', label: 'Agarrado' },
+    amedrontado:  { icon: '😱', label: 'Amedrontado' },
+    atordoado:    { icon: '💫', label: 'Atordoado',    particles: '<span>✦</span><span>★</span><span>✦</span>' },
+    caido:        { icon: '⬇️', label: 'Caído' },
+    cego:         { icon: '🙈', label: 'Cego' },
+    contido:      { icon: '⛓️', label: 'Contido' },
+    enfeiticado:  { icon: '💖', label: 'Enfeitiçado',  particles: '<span>♥</span><span>✦</span><span>♥</span>' },
+    envenenado:   { icon: '☠️', label: 'Envenenado',   particles: '<span></span><span></span><span></span>' },
+    exaustao:     { icon: '😮‍💨', label: 'Exaustão' },
+    incapacitado: { icon: '🚫', label: 'Incapacitado' },
+    inconsciente: { icon: '💤', label: 'Inconsciente', particles: '<span>Z</span><span>z</span><span>z</span>' },
+    invisivel:    { icon: '👻', label: 'Invisível' },
+    paralisado:   { icon: '⚡', label: 'Paralisado' },
+    petrificado:  { icon: '🗿', label: 'Petrificado' },
+    surdo:        { icon: '🔇', label: 'Surdo' },
+    sangrando:    { icon: '🩸', label: 'Sangrando',    particles: '<span></span><span></span><span></span>' }
   };
+
+  const CURTAIN_SCENES = [
+    {
+      id: 'campfire',
+      title: 'Acampamento de Guilenor',
+      tag: '✦ Descanso curto ao redor da fogueira ✦',
+      messages: [
+        'O Mestre está preparando a próxima cena...',
+        'Aqueçam as mãos na fogueira — o descanso curto já vai terminar.',
+        'Enquanto o ensopado borbulha, algo se move além das sombras...'
+      ]
+    },
+    {
+      id: 'tavern',
+      title: 'Taverna do Dragão Sonolento',
+      tag: '✦ Intervalo na Taverna de Guilenor ✦',
+      messages: [
+        'O taverneiro está enchendo as canecas enquanto o próximo capítulo se aproxima...',
+        'Um bardo afina o alaúde no canto da taverna. Aproveitem a pausa!',
+        'A rodada é por conta da casa — descansem antes da próxima emboscada.'
+      ]
+    },
+    {
+      id: 'grimoire',
+      title: 'Torre dos Tomos Antigos',
+      tag: '✦ O Mestre está conjurando a próxima cena ✦',
+      messages: [
+        'Consultando os tomos antigos e embaralhando o destino do grupo...',
+        'A coruja mensageira acabou de trazer novas ordens do Mestre...',
+        'Conjurando mapas, segredos e reviravoltas no plano astral...'
+      ]
+    },
+    {
+      id: 'mimic',
+      title: 'Câmara dos Tesouros',
+      tag: '✦ Cuidado com o baú enquanto aguarda ✦',
+      messages: [
+        'Escondendo armadilhas, polindo tesouros e alimentando os monstros...',
+        'Dica do Mestre: nunca cutuque um baú sem testar antes...',
+        'Separando os dados atrás do escudo para o próximo encontro...'
+      ]
+    }
+  ];
 
   // Estado inicial pré-carregado com os assets reais de Guilenor
   const INITIAL_STATE = {
-    theme: 'dark-fantasy', // 'dark-fantasy' | 'parchment'
+    theme: 'lava',         // 'lava' | 'dark-fantasy' | 'parchment'
     mode: 'combat',        // 'combat' | 'scene'
     curtain: false,
+    curtainOpenCount: 0,
+    curtainVariant: 0,
+    curtainMsgIndex: 0,
     activeMapId: 'map-deserto',
     activeSceneId: 'scene-caravana',
     gridEnabled: false,    // Deserto já tem grade desenhada; Templo ativa grade automaticamente
@@ -59,24 +115,24 @@
       }
     ],
 
-    // Biblioteca de tokens (os 6 tokens reais do cliente!)
+    // Biblioteca de tokens (os 6 tokens reais do cliente! Monstros ficam sem borda)
     libraryTokens: [
-      { id: 'lib-lyra',      name: 'Lyra, a Espadachim',  role: 'Jogadora', src: 'assets/token-guerreira.png',  border: '#d4a656', defaultSize: 1 },
-      { id: 'lib-kaelen',    name: 'Kaelen, o Caçador',   role: 'Jogador',  src: 'assets/token-cacador.png',    border: '#b88346', defaultSize: 1 },
-      { id: 'lib-vaelor',    name: 'Vaelor, o Arcanista', role: 'Jogador',  src: 'assets/token-mago.png',       border: '#8b5cf6', defaultSize: 1 },
-      { id: 'lib-rowan',     name: 'Rowan, Patrulheiro',  role: 'Jogador',  src: 'assets/token-arqueiro.png',   border: '#5c8d58', defaultSize: 1 },
-      { id: 'lib-seraphina', name: 'Seraphina',           role: 'Jogadora', src: 'assets/token-feiticeira.png', border: '#d94b6a', defaultSize: 1 },
-      { id: 'lib-drake',     name: 'Drake das Dunas',     role: 'Inimigo',  src: 'assets/token-drake.png',      border: '#3f9b5f', defaultSize: 2 }
+      { id: 'lib-lyra',      name: 'Lyra, a Espadachim',  role: 'Jogadora', src: 'assets/token-guerreira.png',  border: '#d4a656', defaultSize: 1, isMonster: false },
+      { id: 'lib-kaelen',    name: 'Kaelen, o Caçador',   role: 'Jogador',  src: 'assets/token-cacador.png',    border: '#b88346', defaultSize: 1, isMonster: false },
+      { id: 'lib-vaelor',    name: 'Vaelor, o Arcanista', role: 'Jogador',  src: 'assets/token-mago.png',       border: '#8b5cf6', defaultSize: 1, isMonster: false },
+      { id: 'lib-rowan',     name: 'Rowan, Patrulheiro',  role: 'Jogador',  src: 'assets/token-arqueiro.png',   border: '#5c8d58', defaultSize: 1, isMonster: false },
+      { id: 'lib-seraphina', name: 'Seraphina',           role: 'Jogadora', src: 'assets/token-feiticeira.png', border: '#d94b6a', defaultSize: 1, isMonster: false },
+      { id: 'lib-drake',     name: 'Drake das Dunas',     role: 'Monstro',  src: 'assets/token-drake.png',      border: '#3f9b5f', defaultSize: 2, isMonster: true }
     ],
 
     // Tokens atualmente posicionados no mapa
     boardTokens: [
-      { id: 'tok-lyra',      libId: 'lib-lyra',      name: 'Lyra',      fullName: 'Lyra, a Espadachim',  src: 'assets/token-guerreira.png',  border: '#d4a656', x: 30.5, y: 55.0, size: 1, vfx: ['shield'] },
-      { id: 'tok-kaelen',    libId: 'lib-kaelen',    name: 'Kaelen',    fullName: 'Kaelen, o Caçador',   src: 'assets/token-cacador.png',    border: '#b88346', x: 36.0, y: 45.0, size: 1, vfx: [] },
-      { id: 'tok-vaelor',    libId: 'lib-vaelor',    name: 'Vaelor',    fullName: 'Vaelor, o Arcanista', src: 'assets/token-mago.png',       border: '#8b5cf6', x: 25.0, y: 65.0, size: 1, vfx: ['arcane'] },
-      { id: 'tok-rowan',     libId: 'lib-rowan',     name: 'Rowan',     fullName: 'Rowan, Patrulheiro',  src: 'assets/token-arqueiro.png',   border: '#5c8d58', x: 19.5, y: 45.0, size: 1, vfx: [] },
-      { id: 'tok-seraphina', libId: 'lib-seraphina', name: 'Seraphina', fullName: 'Seraphina',           src: 'assets/token-feiticeira.png', border: '#d94b6a', x: 25.0, y: 35.0, size: 1, vfx: [] },
-      { id: 'tok-drake',     libId: 'lib-drake',     name: 'Drake',     fullName: 'Drake das Dunas',     src: 'assets/token-drake.png',      border: '#3f9b5f', x: 52.8, y: 50.0, size: 2, vfx: ['fire'] }
+      { id: 'tok-lyra',      libId: 'lib-lyra',      name: 'Lyra',      fullName: 'Lyra, a Espadachim',  src: 'assets/token-guerreira.png',  border: '#d4a656', x: 30.5, y: 55.0, size: 1, isMonster: false, vfx: [] },
+      { id: 'tok-kaelen',    libId: 'lib-kaelen',    name: 'Kaelen',    fullName: 'Kaelen, o Caçador',   src: 'assets/token-cacador.png',    border: '#b88346', x: 36.0, y: 45.0, size: 1, isMonster: false, vfx: ['envenenado'] },
+      { id: 'tok-vaelor',    libId: 'lib-vaelor',    name: 'Vaelor',    fullName: 'Vaelor, o Arcanista', src: 'assets/token-mago.png',       border: '#8b5cf6', x: 25.0, y: 65.0, size: 1, isMonster: false, vfx: ['atordoado'] },
+      { id: 'tok-rowan',     libId: 'lib-rowan',     name: 'Rowan',     fullName: 'Rowan, Patrulheiro',  src: 'assets/token-arqueiro.png',   border: '#5c8d58', x: 19.5, y: 45.0, size: 1, isMonster: false, vfx: [] },
+      { id: 'tok-seraphina', libId: 'lib-seraphina', name: 'Seraphina', fullName: 'Seraphina',           src: 'assets/token-feiticeira.png', border: '#d94b6a', x: 25.0, y: 35.0, size: 1, isMonster: false, vfx: [] },
+      { id: 'tok-drake',     libId: 'lib-drake',     name: 'Drake',     fullName: 'Drake das Dunas',     src: 'assets/token-drake.png',      border: '#3f9b5f', x: 52.8, y: 50.0, size: 2, isMonster: true,  vfx: ['sangrando'] }
     ],
 
     // Ordem do Turno (manual — dados físicos)
@@ -133,6 +189,10 @@
     turnAnnouncement: $('turnAnnouncement'),
     turnAnnName: $('turnAnnName'),
     playerCurtain: $('playerCurtain'),
+    curtainScene: $('curtainScene'),
+    curtainTitle: $('curtainTitle'),
+    curtainMsg: $('curtainMsg'),
+    curtainTag: $('curtainTag'),
     playerTurnRail: $('playerTurnRail'),
     railRoundLabel: $('railRoundLabel'),
     playerTurnList: $('playerTurnList'),
@@ -165,6 +225,8 @@
     selectedTokenCard: $('selectedTokenCard'),
     tokenControlsSection: $('tokenControlsSection'),
     tokenSizePills: $('tokenSizePills'),
+    tokenMonsterCheck: $('tokenMonsterCheck'),
+    clearConditionsBtn: $('clearConditionsBtn'),
     vfxToggleGrid: $('vfxToggleGrid'),
     vfxBurstGrid: $('vfxBurstGrid'),
     toggleInTurnBtn: $('toggleInTurnBtn'),
@@ -276,9 +338,11 @@
     // Aspect ratio 16:9 -> altura da célula proporcional para formar quadrados perfeitos
     const cellH = cellW * (16 / 9);
     const alpha = (state.gridOpacity / 100).toFixed(2);
-    const lineColor = state.theme === 'parchment'
-      ? `rgba(255, 232, 180, ${alpha})`
-      : `rgba(242, 206, 134, ${alpha})`;
+    const lineColor = state.theme === 'lava'
+      ? `rgba(255, 92, 72, ${alpha})`
+      : state.theme === 'parchment'
+        ? `rgba(255, 232, 180, ${alpha})`
+        : `rgba(242, 206, 134, ${alpha})`;
 
     return {
       opacity: '1',
@@ -346,8 +410,19 @@
     const activeScene = getActiveScene();
     const activeTurnTok = getActiveTurnToken();
 
-    // Cortina
+    // Cortina (com animação medieval e mensagem rotativa sincronizada)
     els.playerCurtain.classList.toggle('hidden', !state.curtain);
+    const variantIdx = (state.curtainVariant || 0) % CURTAIN_SCENES.length;
+    const curtainData = CURTAIN_SCENES[variantIdx];
+    if (els.curtainScene && curtainData) {
+      els.curtainScene.querySelectorAll('.curtain-scene-item').forEach((item) => {
+        item.classList.toggle('is-active', Number(item.dataset.curtainScene) === variantIdx);
+      });
+      const msgIdx = (state.curtainMsgIndex || 0) % curtainData.messages.length;
+      if (els.curtainTitle) els.curtainTitle.textContent = curtainData.title;
+      if (els.curtainMsg) els.curtainMsg.textContent = curtainData.messages[msgIdx];
+      if (els.curtainTag) els.curtainTag.textContent = curtainData.tag;
+    }
 
     // Cabeçalho RPG
     els.playerRoundPill.textContent = `Rodada ${state.round}`;
@@ -402,16 +477,19 @@
       const tok = getTokenById(entry.tokenId);
       if (!tok) return;
       const isActive = idx === state.activeTurnIndex;
-      const isDefeated = tok.vfx.includes('defeated');
+      const isDefeated = tok.vfx.includes('inconsciente') || tok.vfx.includes('petrificado');
 
       const li = document.createElement('li');
       li.className = `turn-rail-item${isActive ? ' is-active' : ''}${isDefeated ? ' is-defeated' : ''}`;
 
-      const badgesHtml = tok.vfx.map((k) => VFX_META[k] ? `<span>${VFX_META[k].icon}</span>` : '').join('');
+      const badgesHtml = tok.vfx
+        .filter((k) => VFX_META[k])
+        .map((k) => `<span title="${VFX_META[k].label}">${VFX_META[k].icon}</span>`)
+        .join('');
 
       li.innerHTML = `
         <div class="rail-avatar-wrap">
-          <img class="rail-avatar" src="${tok.src}" alt="${tok.name}" style="--token-border: ${tok.border}" />
+          <img class="rail-avatar${tok.isMonster ? ' is-monster' : ''}" src="${tok.src}" alt="${tok.name}" style="--token-border: ${tok.border}" />
         </div>
         <span class="rail-name">${tok.name}</span>
         ${badgesHtml ? `<div class="rail-vfx-row">${badgesHtml}</div>` : ''}
@@ -438,10 +516,10 @@
         el.dataset.tokenId = tok.id;
         el.innerHTML = `
           <div class="active-turn-ring"></div>
-          <div class="token-vfx-aura"></div>
-          <div class="token-vfx-aura-2"></div>
-          <div class="token-vfx-shield"></div>
-          <div class="token-disc"><img src="${tok.src}" alt="${tok.name}" draggable="false" /></div>
+          <div class="token-disc-wrap">
+            <div class="token-disc"><img src="${tok.src}" alt="${tok.name}" draggable="false" /></div>
+          </div>
+          <div class="token-cond-fx"></div>
           <div class="token-badges"></div>
           <div class="token-nameplate">${tok.name}</div>
         `;
@@ -463,18 +541,29 @@
 
       el.classList.toggle('is-active-turn', Boolean(isActiveTurn));
       el.classList.toggle('is-selected', Boolean(isSelected));
+      el.classList.toggle('is-monster', Boolean(tok.isMonster));
       el.querySelector('.active-turn-ring').style.display = isActiveTurn ? 'block' : 'none';
 
-      // VFX classes
+      // Classes das 16 condições de D&D
       Object.keys(VFX_META).forEach((vfxKey) => {
         el.classList.toggle(`vfx-${vfxKey}`, tok.vfx.includes(vfxKey));
       });
 
+      // Camadas individuais de animação para cada condição ativa (sem colisão!)
+      const activeConds = tok.vfx.filter((k) => VFX_META[k]);
+      const condSig = activeConds.join(',');
+      const condFxEl = el.querySelector('.token-cond-fx');
+      if (condFxEl && condFxEl.dataset.sig !== condSig) {
+        condFxEl.dataset.sig = condSig;
+        condFxEl.innerHTML = activeConds
+          .map((k) => `<div class="cond-fx cond-fx-${k}">${VFX_META[k].particles || ''}</div>`)
+          .join('');
+      }
+
       // Badges pequenos no canto do token
       const badgesEl = el.querySelector('.token-badges');
-      const vfxVisible = tok.vfx.filter((k) => k !== 'defeated');
-      badgesEl.innerHTML = vfxVisible
-        .slice(0, 3)
+      badgesEl.innerHTML = activeConds
+        .slice(0, 4)
         .map((k) => `<span class="token-badge-dot" title="${VFX_META[k].label}">${VFX_META[k].icon}</span>`)
         .join('');
     });
@@ -566,8 +655,9 @@
     } else {
       els.libHint.textContent = 'Clique em um token para colocá-lo no centro do mapa (pode adicionar vários).';
       state.libraryTokens.forEach((lt) => {
+        const isMon = Boolean(lt.isMonster || lt.role === 'Inimigo' || lt.role === 'Monstro');
         const card = document.createElement('div');
-        card.className = 'lib-card token-card';
+        card.className = `lib-card token-card${isMon ? ' is-monster' : ''}`;
         card.innerHTML = `
           <img class="lib-thumb" src="${lt.src}" alt="${lt.name}" style="--token-border: ${lt.border}" />
           <div class="lib-card-meta">
@@ -595,18 +685,25 @@
     }
 
     els.tokenControlsSection.classList.remove('hidden');
+    const activeCondCount = tok.vfx.filter((k) => VFX_META[k]).length;
     els.selectedTokenCard.innerHTML = `
-      <img class="sel-tok-avatar" src="${tok.src}" alt="${tok.name}" style="border-color: ${tok.border}" />
+      <img class="sel-tok-avatar${tok.isMonster ? ' is-monster' : ''}" src="${tok.src}" alt="${tok.name}" style="border-color: ${tok.border}" />
       <div class="sel-tok-info">
         <div class="sel-tok-name">${tok.fullName || tok.name}</div>
-        <div class="sel-tok-sub">Tamanho ${tok.size}×${tok.size} · ${tok.vfx.length} efeito(s) ativo(s)</div>
+        <div class="sel-tok-sub">${tok.isMonster ? 'Monstro (sem borda)' : 'Token'} · ${tok.size}×${tok.size} · ${activeCondCount} condição(ões)</div>
       </div>
     `;
 
-    // Tamanho
+    // Tamanho e estilo de monstro
     els.tokenSizePills.querySelectorAll('.size-pill').forEach((btn) => {
       btn.classList.toggle('active', parseFloat(btn.dataset.size) === tok.size);
     });
+    if (els.tokenMonsterCheck) {
+      els.tokenMonsterCheck.checked = Boolean(tok.isMonster);
+    }
+    if (els.clearConditionsBtn) {
+      els.clearConditionsBtn.classList.toggle('hidden', activeCondCount === 0);
+    }
 
     // VFX toggles
     els.vfxToggleGrid.querySelectorAll('.vfx-chip').forEach((btn) => {
@@ -629,7 +726,7 @@
       const li = document.createElement('li');
       li.className = `gm-turn-item${isActive ? ' is-active' : ''}`;
       li.innerHTML = `
-        <img class="gm-turn-avatar" src="${tok.src}" alt="${tok.name}" style="--token-border: ${tok.border}" />
+        <img class="gm-turn-avatar${tok.isMonster ? ' is-monster' : ''}" src="${tok.src}" alt="${tok.name}" style="--token-border: ${tok.border}" />
         <span class="gm-turn-name" title="${tok.fullName || tok.name}">${isActive ? '▶ ' : ''}${tok.name}</span>
         <input class="gm-init-input" type="number" value="${entry.init}" title="Valor do dado físico" />
         <div class="turn-order-btns">
@@ -759,6 +856,7 @@
       x: snapped.x,
       y: snapped.y,
       size: libTok.defaultSize || 1,
+      isMonster: Boolean(libTok.isMonster || libTok.role === 'Inimigo' || libTok.role === 'Monstro'),
       vfx: []
     };
 
@@ -879,7 +977,14 @@
 
     // Ações rápidas do Mestre
     els.curtainToggleBtn.addEventListener('click', () => {
-      state.curtain = !state.curtain;
+      const opening = !state.curtain;
+      state.curtain = opening;
+      if (opening) {
+        const count = state.curtainOpenCount || 0;
+        state.curtainVariant = count % CURTAIN_SCENES.length;
+        state.curtainMsgIndex = Math.floor(count / CURTAIN_SCENES.length);
+        state.curtainOpenCount = count + 1;
+      }
       renderAll();
     });
     els.nextTurnQuickBtn.addEventListener('click', advanceTurn);
@@ -954,7 +1059,23 @@
       });
     });
 
-    // Toggle VFX contínuos
+    // Toggle Monstro (sem borda)
+    els.tokenMonsterCheck?.addEventListener('change', (ev) => {
+      const tok = getTokenById(state.selectedTokenId);
+      if (!tok) return;
+      tok.isMonster = ev.target.checked;
+      renderAll();
+    });
+
+    // Limpar todas as condições D&D do token selecionado
+    els.clearConditionsBtn?.addEventListener('click', () => {
+      const tok = getTokenById(state.selectedTokenId);
+      if (!tok) return;
+      tok.vfx = [];
+      renderAll();
+    });
+
+    // Toggle VFX contínuos (Condições D&D)
     els.vfxToggleGrid.querySelectorAll('.vfx-chip').forEach((btn) => {
       btn.addEventListener('click', () => {
         const tok = getTokenById(state.selectedTokenId);
@@ -1102,13 +1223,15 @@
       state.mode = 'scene';
       state.activeSceneId = id;
     } else {
+      const isMonster = category === 'monster' || !els.importCircularCheck.checked;
       const newLibTok = {
         id,
         name,
-        role: 'Importado',
+        role: isMonster ? 'Monstro' : 'Importado',
         src: pendingImportDataUrl,
         border: els.importBorderColor.value || '#d4a656',
-        defaultSize: 1
+        defaultSize: isMonster ? 2 : 1,
+        isMonster
       };
       state.libraryTokens.unshift(newLibTok);
       activeLibTab = 'tokens';

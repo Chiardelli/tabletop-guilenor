@@ -1,7 +1,22 @@
-# Notas internas da reunião de alinhamento (não publicar no repo público)
+# Notas internas da reunião de alinhamento
 roteiro-alinhamento.md
 
-# Arquivos de sistema / editor
+# Node / Vue
+node_modules/
+frontend/dist/
+frontend/.env.local
+
+# Python / FastAPI
+backend/.venv/
+backend/__pycache__/
+backend/**/__pycache__/
+backend/.pytest_cache/
+backend/*.db
+backend/.env
+backend/uploads/*
+!backend/uploads/.gitkeep
+
+# Sistema / Editor
 .DS_Store
 Thumbs.db
 .vscode/

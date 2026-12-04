@@ -46,6 +46,8 @@ export const useTabletopStore = defineStore('tabletop', {
     undoStack: [],
     _realtime: null,
     _saveTimer: null,
+    _savePending: false,
+    _saveSeq: 0,
     _announceTimer: null,
     _toastTimer: null,
     _burstTimers: new Map(),
@@ -146,7 +148,7 @@ export const useTabletopStore = defineStore('tabletop', {
             this.playersConnected = count;
           },
           onStateSync: (nextState, extraEvent) => {
-            if (!isPlayerOnly && this.draggingTokenId) return;
+            if (!isPlayerOnly && (this.draggingTokenId || this._savePending)) return;
             this.data = normalizeCampaignState(nextState);
             localPersistence.save(this.sessionId, clonePlain(this.data));
             if (extraEvent?.type === 'TURN_ANNOUNCE' && extraEvent.name) {
@@ -244,11 +246,24 @@ export const useTabletopStore = defineStore('tabletop', {
     syncState(extraEvent = null, immediate = false) {
       if (this._isPlayerOnly) return;
       const snapshot = clonePlain(this.data);
+      const seq = ++this._saveSeq;
+      this._savePending = true;
       this._realtime?.send({ type: 'STATE_SYNC', state: snapshot, extraEvent });
 
-      const persist = () => {
+      const persist = async () => {
         localPersistence.save(this.sessionId, snapshot);
-        api.saveSessionState(this.sessionId, snapshot, extraEvent).catch(() => {});
+        try {
+          await api.saveSessionState(this.sessionId, snapshot, extraEvent);
+          this.backendOnline = true;
+        } catch (err) {
+          if (!import.meta.env.DEV) {
+            this.notify(err?.message || 'Erro ao salvar alterações no servidor.');
+          }
+        } finally {
+          if (seq === this._saveSeq) {
+            this._savePending = false;
+          }
+        }
       };
 
       clearTimeout(this._saveTimer);
@@ -531,20 +546,23 @@ export const useTabletopStore = defineStore('tabletop', {
       this.syncState(null, true);
     },
 
-    async importAsset({ file, fallbackDataUrl, name, category, border, borderStyle, defaultSize }) {
-      let src = fallbackDataUrl;
+    async _resolveAssetSrc(file, fallbackDataUrl, category) {
       if (file) {
         try {
           const uploaded = await api.uploadAsset(file, category);
-          src = uploaded.url;
-        } catch {
-          // Usa dataURL local se o backend estiver offline
+          return uploaded.url;
+        } catch (err) {
+          if (!import.meta.env.DEV) {
+            throw new Error(err?.message || 'Falha ao enviar imagem para o servidor.');
+          }
         }
       }
+      return fallbackDataUrl;
+    },
 
+    _appendAssetEntry({ src, name, category, border, borderStyle, defaultSize, indexOffset = 0 }) {
       const cleanName = (name || '').trim() || 'Nova Arte';
-      const id = `custom-${Date.now()}`;
-      this._pushUndo();
+      const id = `custom-${Date.now()}-${indexOffset}-${Math.random().toString(36).slice(2, 6)}`;
 
       if (category === 'map') {
         this.data.maps.unshift({
@@ -558,7 +576,6 @@ export const useTabletopStore = defineStore('tabletop', {
         this.data.mode = 'combat';
         this.data.activeMapId = id;
         this.data.gridEnabled = true;
-        this.syncState(null, true);
         return 'maps';
       }
 
@@ -572,7 +589,6 @@ export const useTabletopStore = defineStore('tabletop', {
         });
         this.data.mode = 'scene';
         this.data.activeSceneId = id;
-        this.syncState(null, true);
         return 'scenes';
       }
 
@@ -589,8 +605,39 @@ export const useTabletopStore = defineStore('tabletop', {
         isMonster
       };
       this.data.libraryTokens.unshift(libTok);
-      this.addTokenFromLibrary(libTok);
+      return { tab: 'tokens', libTok };
+    },
+
+    async importAsset({ file, fallbackDataUrl, name, category, border, borderStyle, defaultSize }) {
+      const src = await this._resolveAssetSrc(file, fallbackDataUrl, category);
+      this._pushUndo();
+      const res = this._appendAssetEntry({ src, name, category, border, borderStyle, defaultSize });
+      if (typeof res === 'string') {
+        this.syncState(null, true);
+        return res;
+      }
+      this.addTokenFromLibrary(res.libTok);
       return 'tokens';
+    },
+
+    async importAssetsBatch(items, onProgress = null) {
+      if (!Array.isArray(items) || !items.length) return 'scenes';
+      const uploadedItems = [];
+      for (let i = 0; i < items.length; i += 1) {
+        const item = items[i];
+        onProgress?.(i + 1, items.length, item.name);
+        const src = await this._resolveAssetSrc(item.file, item.fallbackDataUrl, item.category);
+        uploadedItems.push({ ...item, src });
+      }
+
+      this._pushUndo();
+      let lastTab = 'scenes';
+      for (let i = 0; i < uploadedItems.length; i += 1) {
+        const res = this._appendAssetEntry({ ...uploadedItems[i], indexOffset: i });
+        lastTab = typeof res === 'string' ? res : res.tab;
+      }
+      this.syncState(null, true);
+      return lastTab;
     },
 
     async resetCampaign() {

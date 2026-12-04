@@ -46,10 +46,39 @@
               @dragleave="isDragOver = false"
               @drop.prevent="onDrop"
             >
-              <input type="file" accept="image/*" hidden @change="onFileChange" />
+              <input type="file" accept="image/*" multiple hidden @change="onFileChange" />
+
+              <!-- Modo lote (2+ imagens selecionadas) -->
+              <template v-if="batchItems.length > 1">
+                <div class="studio-batch-header">
+                  <strong>{{ batchItems.length }} imagens selecionadas</strong>
+                  <span>Clique aqui ou arraste mais para adicionar</span>
+                </div>
+                <div class="studio-batch-list" @click.prevent.stop>
+                  <div v-for="(item, idx) in batchItems" :key="item.uid" class="studio-batch-item">
+                    <img class="studio-batch-thumb" :src="item.previewUrl" :alt="item.name" />
+                    <input
+                      v-model="item.name"
+                      type="text"
+                      class="studio-batch-name"
+                      placeholder="Nome do item"
+                      @click.stop
+                    />
+                    <button
+                      type="button"
+                      class="studio-batch-remove"
+                      title="Remover da fila"
+                      aria-label="Remover da fila"
+                      @click.prevent.stop="removeBatchItem(idx)"
+                    >
+                      <SvgIcon name="x" size="xs" />
+                    </button>
+                  </div>
+                </div>
+              </template>
 
               <!-- Palco circular ao vivo para Tokens e Monstros -->
-              <template v-if="isTokenCategory">
+              <template v-else-if="isTokenCategory">
                 <div class="studio-pedestal-glow" :style="{ '--preview-color': border }"></div>
 
                 <div class="studio-token-preview" :class="{ 'is-monster': category === 'monster' }">
@@ -185,18 +214,22 @@
                 O mapa entra direto no palco tático com grade ajustável (colunas, opacidade e calibração X/Y).
               </p>
               <p v-else>
-                Cenas de Lore aparecem em tela cheia cinemática com movimento suave e título editável ao vivo.
+                Cenas de Lore aparecem em tela cheia cinemática com movimento suave e título editável ao vivo. Você pode selecionar várias imagens de uma vez para importar em lote!
               </p>
             </div>
+
+            <p v-if="uploadError" class="studio-error-banner" role="alert">
+              {{ uploadError }}
+            </p>
           </div>
         </div>
 
         <!-- Rodapé -->
         <div class="modal-foot">
           <button type="button" class="mini-btn" @click="close">Cancelar</button>
-          <button type="button" class="btn-primary-rpg" :disabled="!previewUrl || uploading" @click="submit">
+          <button type="button" class="btn-primary-rpg" :disabled="!hasReadyFiles || uploading" @click="submit">
             <SvgIcon name="plus" size="xs" />
-            <span>{{ uploading ? 'Enviando...' : activeCategoryMeta.cta }}</span>
+            <span>{{ submitLabel }}</span>
           </button>
         </div>
       </div>
@@ -260,6 +293,7 @@ const emit = defineEmits(['close', 'imported']);
 const store = useTabletopStore();
 const selectedFile = ref(null);
 const previewUrl = ref('');
+const batchItems = ref([]);
 const name = ref('');
 const category = ref('token');
 const border = ref('#d4a656');
@@ -267,8 +301,11 @@ const borderStyle = ref('royal');
 const defaultSize = ref(1);
 const isDragOver = ref(false);
 const uploading = ref(false);
+const uploadProgress = ref('');
+const uploadError = ref('');
 
 const isTokenCategory = computed(() => category.value === 'token' || category.value === 'monster');
+const hasReadyFiles = computed(() => batchItems.value.length > 0 || Boolean(previewUrl.value));
 
 const activeCategoryMeta = computed(
   () => CATEGORIES.find((c) => c.id === category.value) || CATEGORIES[0]
@@ -281,6 +318,12 @@ const activeBorderMeta = computed(
 const sizeLabel = computed(
   () => TOKEN_SIZES.find((s) => s.value === defaultSize.value)?.label || '1×1'
 );
+
+const submitLabel = computed(() => {
+  if (uploading.value) return uploadProgress.value || 'Enviando...';
+  if (batchItems.value.length > 1) return `Importar ${batchItems.value.length} Itens`;
+  return activeCategoryMeta.value.cta;
+});
 
 function selectCategory(catId) {
   category.value = catId;
@@ -300,36 +343,71 @@ watch(
         : 'token';
       selectedFile.value = null;
       previewUrl.value = '';
+      batchItems.value = [];
       name.value = '';
       category.value = startCat;
       border.value = '#d4a656';
       borderStyle.value = 'royal';
       defaultSize.value = startCat === 'monster' ? 2 : 1;
       uploading.value = false;
+      uploadProgress.value = '';
+      uploadError.value = '';
     }
   }
 );
 
-function loadFile(file) {
-  if (!file || !file.type.startsWith('image/')) return;
-  selectedFile.value = file;
-  if (!name.value.trim()) {
-    name.value = file.name.replace(/\.[^.]+$/, '');
+function readFileAsDataUrl(file) {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = (ev) => resolve(String(ev.target.result || ''));
+    reader.onerror = () => resolve('');
+    reader.readAsDataURL(file);
+  });
+}
+
+async function loadFiles(fileList) {
+  const images = Array.from(fileList || []).filter((f) => f && f.type.startsWith('image/'));
+  if (!images.length) return;
+  uploadError.value = '';
+
+  const loaded = await Promise.all(
+    images.map(async (file, idx) => ({
+      uid: `${Date.now()}-${idx}-${Math.random().toString(36).slice(2, 6)}`,
+      file,
+      previewUrl: await readFileAsDataUrl(file),
+      name: file.name.replace(/\.[^.]+$/, '')
+    }))
+  );
+
+  const combined = [...batchItems.value, ...loaded];
+  batchItems.value = combined;
+  if (combined.length === 1) {
+    selectedFile.value = combined[0].file;
+    previewUrl.value = combined[0].previewUrl;
+    if (!name.value.trim()) name.value = combined[0].name;
   }
-  const reader = new FileReader();
-  reader.onload = (ev) => {
-    previewUrl.value = String(ev.target.result || '');
-  };
-  reader.readAsDataURL(file);
+}
+
+function removeBatchItem(idx) {
+  batchItems.value.splice(idx, 1);
+  if (batchItems.value.length === 1) {
+    selectedFile.value = batchItems.value[0].file;
+    previewUrl.value = batchItems.value[0].previewUrl;
+    name.value = batchItems.value[0].name;
+  } else if (batchItems.value.length === 0) {
+    selectedFile.value = null;
+    previewUrl.value = '';
+  }
 }
 
 function onFileChange(ev) {
-  loadFile(ev.target.files?.[0]);
+  loadFiles(ev.target.files);
+  ev.target.value = '';
 }
 
 function onDrop(ev) {
   isDragOver.value = false;
-  loadFile(ev.dataTransfer?.files?.[0]);
+  loadFiles(ev.dataTransfer?.files);
 }
 
 function close() {
@@ -337,22 +415,43 @@ function close() {
 }
 
 async function submit() {
-  if (!previewUrl.value || uploading.value) return;
+  if (!hasReadyFiles.value || uploading.value) return;
   uploading.value = true;
+  uploadError.value = '';
+  uploadProgress.value = '';
   try {
-    const tab = await store.importAsset({
-      file: selectedFile.value,
-      fallbackDataUrl: previewUrl.value,
-      name: name.value,
-      category: category.value,
-      border: border.value,
-      borderStyle: borderStyle.value,
-      defaultSize: defaultSize.value
-    });
+    let tab;
+    if (batchItems.value.length > 1) {
+      const payload = batchItems.value.map((item) => ({
+        file: item.file,
+        fallbackDataUrl: item.previewUrl,
+        name: item.name,
+        category: category.value,
+        border: border.value,
+        borderStyle: borderStyle.value,
+        defaultSize: defaultSize.value
+      }));
+      tab = await store.importAssetsBatch(payload, (current, total) => {
+        uploadProgress.value = `Enviando ${current} de ${total}...`;
+      });
+    } else {
+      tab = await store.importAsset({
+        file: selectedFile.value,
+        fallbackDataUrl: previewUrl.value,
+        name: name.value,
+        category: category.value,
+        border: border.value,
+        borderStyle: borderStyle.value,
+        defaultSize: defaultSize.value
+      });
+    }
     emit('imported', tab);
     close();
+  } catch (err) {
+    uploadError.value = err?.message || 'Erro ao enviar imagem. Tente novamente.';
   } finally {
     uploading.value = false;
+    uploadProgress.value = '';
   }
 }
 </script>

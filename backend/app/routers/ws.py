@@ -54,11 +54,12 @@ async def session_websocket(websocket: WebSocket, session_id: str, role: str = "
     if conn is None:
         return
 
-    # Envia o estado atual (filtrado se for jogador) assim que conecta
-    current_state = await asyncio.to_thread(_load_session_state, session_id)
-    if current_state is not None:
-        out_state = current_state if conn.role == "gm" else sanitize_state_for_player(current_state)
-        await websocket.send_json({"type": "STATE_SYNC", "state": out_state, "extraEvent": None})
+    # Envia o estado atual para jogadores assim que conectam (o GM carrega via GET /api/sessions)
+    if conn.role != "gm":
+        current_state = await asyncio.to_thread(_load_session_state, session_id)
+        if current_state is not None:
+            out_state = sanitize_state_for_player(current_state)
+            await websocket.send_json({"type": "STATE_SYNC", "state": out_state, "extraEvent": None})
 
     try:
         while True:

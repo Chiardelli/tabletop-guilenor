@@ -1,6 +1,9 @@
+import logging
 import httpx
 
 from app import config
+
+logger = logging.getLogger(__name__)
 
 
 def is_supabase_storage_configured() -> bool:
@@ -21,13 +24,22 @@ def store_uploaded_image(filename: str, category: str, mime_type: str, data: byt
             "x-upsert": "true",
             "cache-control": "31536000",
         }
-        with httpx.Client(timeout=20.0) as client:
+        with httpx.Client(timeout=30.0) as client:
             response = client.post(upload_url, content=data, headers=headers)
             if response.status_code >= 400:
+                detail = response.text[:240].strip()
+                logger.error(
+                    "Erro Supabase Storage (%s): %s",
+                    response.status_code,
+                    detail,
+                )
                 raise RuntimeError(
-                    f"Falha ao enviar imagem para Supabase Storage (HTTP {response.status_code})."
+                    f"Falha ao enviar imagem para Supabase Storage (HTTP {response.status_code}): {detail}"
                 )
         return f"{base_url}/storage/v1/object/public/{bucket}/{object_path}"
+
+    if config.APP_ENV == "production":
+        logger.warning("SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY ausentes em producao; salvando em disco efemero.")
 
     dest = config.UPLOAD_DIR / filename
     dest.write_bytes(data)

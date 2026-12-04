@@ -166,8 +166,7 @@ def test_websocket_realtime_sync_between_gm_and_player():
             assert init_sync["type"] == "STATE_SYNC"
 
             with client.websocket_connect("/ws/guilenor?role=gm") as gm_ws:
-                # Drena mensagens iniciais do GM (PEER_STATUS + STATE_SYNC)
-                gm_ws.receive_json()
+                # Drena mensagem inicial do GM (PEER_STATUS)
                 gm_ws.receive_json()
                 # Player recebe atualizacao de PEER_STATUS quando GM entra
                 player_ws.receive_json()

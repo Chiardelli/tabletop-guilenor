@@ -1,6 +1,6 @@
 # Tabletop — Guilenor
 
-Mesa Virtual (VTT) de duas telas para sessões presenciais ou híbridas de RPG de mesa, construída com **Vue 3 (JavaScript puro)** no front-end e **Python + FastAPI** no back-end.
+Mesa Virtual (VTT) de duas telas para sessões presenciais ou híbridas de RPG de mesa, construída com **Python + FastAPI** no back-end e **Vue 3 (JavaScript puro)** no front-end
 
 > **MVP estático preservado:** o protótipo original em HTML/CSS/JS puro continua salvo na branch `mvp-prototipo` e na tag `v0.1-mvp` (`git checkout mvp-prototipo`).
 
@@ -27,28 +27,5 @@ tabletop-guilenor/
 
 ---
 
-## Como rodar localmente
-
-### 1. Back-end (Python + FastAPI)
-```bash
-cd backend
-uv sync
-uv run python -m uvicorn app.main:app --reload --port 8000
-```
 * Documentação interativa da API: `http://localhost:8000/docs`
 * Testes automatizados: `uv run python -m pytest -v`
-
-### 2. Front-end (Vue 3 + Vite)
-```bash
-cd frontend
-npm install
-npm run dev
-```
-* Abra `http://localhost:5173` (o proxy do Vite conecta `/api`, `/uploads` e `/ws` automaticamente no FastAPI em `localhost:8000`).
-
----
-
-## Hospedagem 100% Gratuita (Produção)
-* **Front-end (`frontend/`):** Vercel ou Cloudflare Pages (defina `VITE_API_URL` e `VITE_WS_URL` apontando para o back-end).
-* **Back-end (`backend/`):** Render Free ou Koyeb Free.
-* **Banco de Dados:** Neon PostgreSQL Free (configure `DATABASE_URL` no painel do Render/Koyeb — acorda automaticamente sem precisar reativar manualmente).

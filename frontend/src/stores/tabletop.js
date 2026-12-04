@@ -32,8 +32,10 @@ export const useTabletopStore = defineStore('tabletop', {
   state: () => ({
     sessionId: DEFAULT_SESSION_ID,
     backendOnline: false,
-    authRequired: false,
-    gmAuthenticated: true,
+    authChecking: !import.meta.env.DEV,
+    authError: '',
+    authRequired: !import.meta.env.DEV,
+    gmAuthenticated: import.meta.env.DEV,
     playersConnected: 0,
     data: createFallbackState(),
     bursts: [],
@@ -94,6 +96,8 @@ export const useTabletopStore = defineStore('tabletop', {
       this._isPlayerOnly = isPlayerOnly;
 
       if (!isPlayerOnly) {
+        this.authChecking = true;
+        this.authError = '';
         try {
           const auth = await api.getAuthStatus();
           this.backendOnline = true;
@@ -104,8 +108,17 @@ export const useTabletopStore = defineStore('tabletop', {
           }
         } catch {
           this.backendOnline = false;
-          this.authRequired = false;
-          this.gmAuthenticated = true;
+          if (import.meta.env.DEV) {
+            this.authRequired = false;
+            this.gmAuthenticated = true;
+          } else {
+            this.authRequired = true;
+            this.gmAuthenticated = false;
+            this.authError = 'Não foi possível conectar ao servidor. Se estiver no plano gratuito, aguarde ~30s e tente novamente.';
+            return;
+          }
+        } finally {
+          this.authChecking = false;
         }
       }
 

@@ -1,5 +1,5 @@
 <template>
-  <GmLoginGate v-if="!isExternalPlayer && store.authRequired && !store.gmAuthenticated" />
+  <GmLoginGate v-if="!isExternalPlayer && (store.authChecking || (store.authRequired && !store.gmAuthenticated))" />
 
   <div
     v-else

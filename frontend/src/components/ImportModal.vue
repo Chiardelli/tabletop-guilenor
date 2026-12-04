@@ -46,10 +46,10 @@
               @dragleave="isDragOver = false"
               @drop.prevent="onDrop"
             >
-              <input type="file" accept="image/*" multiple hidden @change="onFileChange" />
+              <input type="file" accept="image/*" :multiple="!isTokenCategory" hidden @change="onFileChange" />
 
-              <!-- Modo lote (2+ imagens selecionadas) -->
-              <template v-if="batchItems.length > 1">
+              <!-- Modo lote (apenas Mapas e Cenas / Lore com 2+ imagens) -->
+              <template v-if="!isTokenCategory && batchItems.length > 1">
                 <div class="studio-batch-header">
                   <strong>{{ batchItems.length }} imagens selecionadas</strong>
                   <span>Clique aqui ou arraste mais para adicionar</span>
@@ -321,7 +321,9 @@ const sizeLabel = computed(
 
 const submitLabel = computed(() => {
   if (uploading.value) return uploadProgress.value || 'Enviando...';
-  if (batchItems.value.length > 1) return `Importar ${batchItems.value.length} Itens`;
+  if (!isTokenCategory.value && batchItems.value.length > 1) {
+    return `Importar ${batchItems.value.length} Itens`;
+  }
   return activeCategoryMeta.value.cta;
 });
 
@@ -331,6 +333,12 @@ function selectCategory(catId) {
     defaultSize.value = 2;
   } else if (catId === 'token' && defaultSize.value === 2) {
     defaultSize.value = 1;
+  }
+  if ((catId === 'token' || catId === 'monster') && batchItems.value.length > 1) {
+    batchItems.value = [batchItems.value[0]];
+    selectedFile.value = batchItems.value[0].file;
+    previewUrl.value = batchItems.value[0].previewUrl;
+    name.value = batchItems.value[0].name;
   }
 }
 
@@ -366,8 +374,9 @@ function readFileAsDataUrl(file) {
 }
 
 async function loadFiles(fileList) {
-  const images = Array.from(fileList || []).filter((f) => f && f.type.startsWith('image/'));
-  if (!images.length) return;
+  const allImages = Array.from(fileList || []).filter((f) => f && f.type.startsWith('image/'));
+  if (!allImages.length) return;
+  const images = isTokenCategory.value ? allImages.slice(0, 1) : allImages;
   uploadError.value = '';
 
   const loaded = await Promise.all(
@@ -379,12 +388,12 @@ async function loadFiles(fileList) {
     }))
   );
 
-  const combined = [...batchItems.value, ...loaded];
+  const combined = isTokenCategory.value ? loaded : [...batchItems.value, ...loaded];
   batchItems.value = combined;
   if (combined.length === 1) {
     selectedFile.value = combined[0].file;
     previewUrl.value = combined[0].previewUrl;
-    if (!name.value.trim()) name.value = combined[0].name;
+    if (isTokenCategory.value || !name.value.trim()) name.value = combined[0].name;
   }
 }
 
@@ -421,7 +430,7 @@ async function submit() {
   uploadProgress.value = '';
   try {
     let tab;
-    if (batchItems.value.length > 1) {
+    if (!isTokenCategory.value && batchItems.value.length > 1) {
       const payload = batchItems.value.map((item) => ({
         file: item.file,
         fallbackDataUrl: item.previewUrl,

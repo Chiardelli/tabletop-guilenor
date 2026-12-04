@@ -583,7 +583,6 @@ export const useTabletopStore = defineStore('tabletop', {
         this.data.scenes.unshift({
           id,
           name: cleanName,
-          tag: 'Cena Importada',
           desc: 'Ilustração projetada em tela cheia para os jogadores.',
           src
         });

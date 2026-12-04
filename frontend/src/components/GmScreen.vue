@@ -47,7 +47,6 @@
           <div v-else-if="store.activeScene" class="gm-lore-preview">
             <img :src="store.activeScene.src" :alt="store.activeScene.name" />
             <div class="gm-lore-overlay">
-              <span class="live-pill">CENA DE LORE NO AR</span>
               <h4>{{ store.activeScene.name }}</h4>
               <p>Os jogadores estão vendo esta ilustração em tela cheia. Escolha um mapa na Biblioteca para retornar ao tabuleiro tático.</p>
               <div class="gm-lore-edit-row">

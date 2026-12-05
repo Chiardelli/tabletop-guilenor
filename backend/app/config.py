@@ -28,11 +28,15 @@ WS_MAX_CONNECTIONS_PER_ROOM = int(os.getenv("WS_MAX_CONNECTIONS_PER_ROOM", "25")
 WS_SEND_TIMEOUT_SECONDS = float(os.getenv("WS_SEND_TIMEOUT_SECONDS", "2.0"))
 def _normalize_supabase_url(raw: str) -> str:
     # Aceita que o valor seja a URL do projeto ("https://xxx.supabase.co") mesmo que
-    # tenha sido copiada com o sufixo da API REST ("/rest/v1") ou do Storage ("/storage/v1").
+    # tenha sido copiada com sufixos de API ("/rest/v1", "/storage/v1", ou ambos).
     url = raw.strip().rstrip("/")
-    for suffix in ("/rest/v1", "/storage/v1"):
-        if url.lower().endswith(suffix):
-            url = url[: -len(suffix)].rstrip("/")
+    changed = True
+    while changed:
+        changed = False
+        for suffix in ("/rest/v1", "/storage/v1"):
+            if url.lower().endswith(suffix):
+                url = url[: -len(suffix)].rstrip("/")
+                changed = True
     return url
 
 

@@ -29,8 +29,9 @@ def store_uploaded_image(filename: str, category: str, mime_type: str, data: byt
             if response.status_code >= 400:
                 detail = response.text[:240].strip()
                 logger.error(
-                    "Erro Supabase Storage (%s): %s",
+                    "Erro Supabase Storage (%s) em %s: %s",
                     response.status_code,
+                    upload_url,
                     detail,
                 )
                 raise RuntimeError(

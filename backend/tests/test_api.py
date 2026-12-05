@@ -249,6 +249,9 @@ def test_supabase_url_normalization_strips_api_suffixes(monkeypatch):
         monkeypatch.setenv("SUPABASE_URL", "https://proj.supabase.co/rest/v1")
         assert importlib.reload(config).SUPABASE_URL == "https://proj.supabase.co"
 
+        monkeypatch.setenv("SUPABASE_URL", "https://proj.supabase.co/rest/v1/storage/v1")
+        assert importlib.reload(config).SUPABASE_URL == "https://proj.supabase.co"
+
         monkeypatch.setenv("SUPABASE_URL", "https://proj.supabase.co/storage/v1/")
         assert importlib.reload(config).SUPABASE_URL == "https://proj.supabase.co"
 
@@ -257,3 +260,73 @@ def test_supabase_url_normalization_strips_api_suffixes(monkeypatch):
     finally:
         monkeypatch.undo()
         importlib.reload(config)
+
+
+def test_campaign_state_roundtrip_preserves_drawings():
+    with TestClient(app) as client:
+        created = client.post("/api/sessions", json={"name": "Sessao de Desenho"})
+        assert created.status_code == 201
+        session_id = created.json()["id"]
+        state = created.json()["state"]
+
+        state["drawings"] = [
+            {
+                "id": "drw-1",
+                "mapId": "map-1",
+                "color": "#d4a656",
+                "width": 5,
+                "points": [[10.5, 12.25], [30, 40]],
+            }
+        ]
+        updated = client.put(f"/api/sessions/{session_id}/state", json={"state": state})
+        assert updated.status_code == 200
+
+        fetched = client.get(f"/api/sessions/{session_id}")
+        assert fetched.status_code == 200
+        drawings = fetched.json()["state"]["drawings"]
+        assert len(drawings) == 1
+        assert drawings[0]["id"] == "drw-1"
+        assert drawings[0]["points"] == [[10.5, 12.25], [30, 40]]
+
+        client.delete(f"/api/sessions/{session_id}")
+
+
+def test_websocket_draw_live_relayed_from_gm_to_player():
+    with TestClient(app) as client:
+        with client.websocket_connect("/ws/guilenor?role=gm") as gm_ws:
+            with client.websocket_connect("/ws/guilenor?role=player") as player_ws:
+                gm_ws.send_json(
+                    {
+                        "type": "DRAW_LIVE",
+                        "phase": "start",
+                        "stroke": {
+                            "id": "drw-teste-1",
+                            "mapId": None,
+                            "color": "#d4a656",
+                            "width": 5,
+                            "points": [[10, 10]],
+                        },
+                    }
+                )
+                gm_ws.send_json({"type": "DRAW_LIVE", "phase": "point", "strokeId": "drw-teste-1", "point": [12, 12]})
+                gm_ws.send_json({"type": "DRAW_LIVE", "phase": "end", "strokeId": "drw-teste-1"})
+
+                recebidos = []
+                for _ in range(10):
+                    msg = player_ws.receive_json()
+                    if msg.get("type") == "DRAW_LIVE":
+                        recebidos.append(msg)
+                    if len(recebidos) == 3:
+                        break
+
+                assert [m["phase"] for m in recebidos] == ["start", "point", "end"]
+                assert recebidos[0]["stroke"]["id"] == "drw-teste-1"
+                assert recebidos[1]["point"] == [12, 12]
+
+                # Mensagens invalidas nao derrubam a conexao nem sao retransmitidas
+                gm_ws.send_json({"type": "DRAW_LIVE", "phase": "invalida"})
+                gm_ws.send_json({"type": "DRAW_LIVE", "phase": "end", "strokeId": "drw-teste-1"})
+                msg = player_ws.receive_json()
+                while msg.get("type") != "DRAW_LIVE":
+                    msg = player_ws.receive_json()
+                assert msg["phase"] == "end"

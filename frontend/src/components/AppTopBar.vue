@@ -114,7 +114,7 @@
           <button type="button" class="dropdown-item" role="menuitem" @click="exportJson">
             Exportar Backup (.json)
           </button>
-          <button type="button" class="dropdown-item danger" role="menuitem" @click="resetSession">
+          <button type="button" class="dropdown-item danger" role="menuitem" @click="askResetSession">
             Limpar Campanha
           </button>
           <template v-if="store.authRequired">
@@ -143,6 +143,16 @@
         <SvgIcon name="maximize" size="md" />
       </button>
     </div>
+
+    <ConfirmDialog
+      :open="resetConfirmOpen"
+      title="Limpar toda a campanha?"
+      message="Isso apaga mapas, cenas, tokens, ordem de turno e desenhos da sessão atual, voltando ao estado inicial."
+      hint="A ação vale para todos os jogadores conectados e não pode ser desfeita depois de sair da página."
+      confirm-label="Limpar tudo"
+      @confirm="confirmResetSession"
+      @cancel="resetConfirmOpen = false"
+    />
   </header>
 </template>
 
@@ -150,6 +160,7 @@
 import { onBeforeUnmount, onMounted, ref } from 'vue';
 import { THEMES } from '../constants.js';
 import { useTabletopStore } from '../stores/tabletop.js';
+import ConfirmDialog from './ConfirmDialog.vue';
 import SvgIcon from './SvgIcon.vue';
 
 defineProps({
@@ -162,6 +173,7 @@ const store = useTabletopStore();
 const menuOpen = ref(false);
 const menuRef = ref(null);
 const jsonInputRef = ref(null);
+const resetConfirmOpen = ref(false);
 
 function selectTheme(id) {
   store.setTheme(id);
@@ -202,8 +214,13 @@ function exportJson() {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-async function resetSession() {
+function askResetSession() {
   menuOpen.value = false;
+  resetConfirmOpen.value = true;
+}
+
+async function confirmResetSession() {
+  resetConfirmOpen.value = false;
   await store.resetCampaign();
 }
 

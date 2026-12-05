@@ -5844,3 +5844,66 @@ html[data-theme="parchment"] .stage-empty-player {
   border-radius: 50%;
   background: currentColor;
 }
+
+
+/* ==========================================================================
+   MODAL DE CONFIRMAÇÃO (ações destrutivas)
+   ========================================================================== */
+.confirm-dialog-card {
+  width: min(420px, 100%);
+}
+
+.confirm-crest {
+  color: #fca5a5;
+  border-color: rgba(248, 113, 113, 0.45);
+  background: rgba(185, 28, 28, 0.18);
+}
+
+.confirm-dialog-body {
+  padding: 14px 16px 4px;
+}
+
+.confirm-dialog-message {
+  margin: 0;
+  color: var(--text-main);
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.confirm-dialog-hint {
+  margin: 8px 0 0;
+  color: var(--text-muted);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.confirm-cancel-btn {
+  padding: 8px 14px;
+  font-size: 12.5px;
+}
+
+.btn-danger-rpg {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: 1px solid rgba(248, 113, 113, 0.55);
+  background: linear-gradient(180deg, rgba(185, 28, 28, 0.38), rgba(127, 29, 29, 0.48));
+  color: #fecaca;
+  font-family: var(--font-ui);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease, transform 0.12s ease;
+}
+
+.btn-danger-rpg:hover {
+  background: linear-gradient(180deg, rgba(220, 38, 38, 0.5), rgba(153, 27, 27, 0.6));
+  color: #ffffff;
+  box-shadow: 0 0 14px rgba(220, 38, 38, 0.35);
+}
+
+.btn-danger-rpg:active {
+  transform: scale(0.97);
+}

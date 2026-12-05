@@ -57,7 +57,7 @@
             class="lib-delete-btn"
             title="Excluir mapa da biblioteca"
             aria-label="Excluir mapa"
-            @click.stop="store.removeMap(map.id)"
+            @click.stop="askRemoveMap(map)"
           >
             <SvgIcon name="trash" size="xs" />
           </button>
@@ -87,7 +87,7 @@
             class="lib-delete-btn"
             title="Excluir cena da biblioteca"
             aria-label="Excluir cena"
-            @click.stop="store.removeScene(scene.id)"
+            @click.stop="askRemoveScene(scene)"
           >
             <SvgIcon name="trash" size="xs" />
           </button>
@@ -118,7 +118,7 @@
             class="lib-delete-btn"
             title="Excluir token da biblioteca"
             aria-label="Excluir token"
-            @click.stop="store.removeLibraryToken(lt.id)"
+            @click.stop="askRemoveLibraryToken(lt)"
           >
             <SvgIcon name="trash" size="xs" />
           </button>
@@ -143,12 +143,23 @@
         </div>
       </template>
     </div>
+
+    <ConfirmDialog
+      :open="Boolean(confirmState)"
+      :title="confirmState?.title || ''"
+      :message="confirmState?.message || ''"
+      :hint="confirmState?.hint || ''"
+      :confirm-label="confirmState?.confirmLabel || 'Excluir'"
+      @confirm="runConfirm"
+      @cancel="confirmState = null"
+    />
   </aside>
 </template>
 
 <script setup>
 import { computed, ref } from 'vue';
 import { useTabletopStore } from '../stores/tabletop.js';
+import ConfirmDialog from './ConfirmDialog.vue';
 import SvgIcon from './SvgIcon.vue';
 import TokenFrameSvg from './TokenFrameSvg.vue';
 
@@ -156,6 +167,42 @@ defineEmits(['open-import']);
 
 const store = useTabletopStore();
 const activeTab = ref('maps');
+const confirmState = ref(null);
+
+function askRemoveMap(map) {
+  confirmState.value = {
+    title: 'Excluir mapa?',
+    message: `O mapa "${map.name}" será removido da biblioteca, junto com os desenhos feitos sobre ele.`,
+    hint: 'Dá para desfazer logo em seguida com Ctrl+Z.',
+    confirmLabel: 'Excluir mapa',
+    run: () => store.removeMap(map.id)
+  };
+}
+
+function askRemoveScene(scene) {
+  confirmState.value = {
+    title: 'Excluir cena de lore?',
+    message: `A cena "${scene.name}" será removida da biblioteca.`,
+    hint: 'Dá para desfazer logo em seguida com Ctrl+Z.',
+    confirmLabel: 'Excluir cena',
+    run: () => store.removeScene(scene.id)
+  };
+}
+
+function askRemoveLibraryToken(lt) {
+  confirmState.value = {
+    title: 'Excluir token?',
+    message: `O token "${lt.name}" será removido da biblioteca.`,
+    hint: 'Tokens já posicionados no mapa não são afetados. Dá para desfazer com Ctrl+Z.',
+    confirmLabel: 'Excluir token',
+    run: () => store.removeLibraryToken(lt.id)
+  };
+}
+
+function runConfirm() {
+  confirmState.value?.run?.();
+  confirmState.value = null;
+}
 
 const activeCategoryForImport = computed(() => {
   if (activeTab.value === 'maps') return 'map';

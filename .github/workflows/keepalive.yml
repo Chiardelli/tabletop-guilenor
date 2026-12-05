@@ -1,0 +1,19 @@
+name: Keep-alive (Render)
+
+# O plano gratuito do Render hiberna o servico apos ~15 min sem trafego,
+# causando cold start de ~30s na primeira requisicao (tela de erro para o
+# Mestre). Este ping a cada 10 min mantem a API acordada.
+# Observacao: o GitHub pode atrasar crons e desativa agendamentos apos 60
+# dias sem commits no repositorio.
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping /api/health
+        run: curl -fsS -m 90 https://tabletop-guilenor.onrender.com/api/health

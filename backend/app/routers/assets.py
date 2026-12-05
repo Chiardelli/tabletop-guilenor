@@ -7,9 +7,9 @@ from sqlalchemy.orm import Session
 from app.config import ALLOWED_IMAGE_TYPES, MAX_UPLOAD_BYTES, UPLOAD_CHUNK_BYTES
 from app.database import SessionLocal, get_db
 from app.models import UploadedAsset
-from app.schemas import UploadedAssetOut
+from app.schemas import AssetDeleteIn, UploadedAssetOut
 from app.security import has_valid_image_signature, rate_limit_uploads, require_gm_auth
-from app.storage import store_uploaded_image
+from app.storage import delete_stored_image, store_uploaded_image
 
 router = APIRouter(prefix="/api/assets", tags=["assets"])
 
@@ -107,3 +107,15 @@ async def upload_asset(
         )
     except RuntimeError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+
+@router.post("/delete-by-url", dependencies=[Depends(require_gm_auth)])
+def delete_asset_by_url(payload: AssetDeleteIn, db: Session = Depends(get_db)):
+    """Remove o arquivo do Storage/disco e o registro no banco (limpeza de órfãos)."""
+    deleted = delete_stored_image(payload.url)
+    if deleted:
+        row = db.scalar(select(UploadedAsset).where(UploadedAsset.url == payload.url))
+        if row:
+            db.delete(row)
+            db.commit()
+    return {"deleted": deleted}

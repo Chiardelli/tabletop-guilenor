@@ -330,3 +330,60 @@ def test_websocket_draw_live_relayed_from_gm_to_player():
                 while msg.get("type") != "DRAW_LIVE":
                     msg = player_ws.receive_json()
                 assert msg["phase"] == "end"
+
+
+def test_delete_asset_by_url_removes_local_file(monkeypatch, tmp_path):
+    monkeypatch.setattr(config, "UPLOAD_DIR", tmp_path)
+    target = tmp_path / "abc123.png"
+    target.write_bytes(b"png-bytes")
+
+    with TestClient(app) as client:
+        res = client.post("/api/assets/delete-by-url", json={"url": "/uploads/abc123.png"})
+        assert res.status_code == 200
+        assert res.json() == {"deleted": True}
+        assert not target.exists()
+
+        res = client.post("/api/assets/delete-by-url", json={"url": "https://cdn.example.com/x.png"})
+        assert res.status_code == 200
+        assert res.json() == {"deleted": False}
+
+        res = client.post("/api/assets/delete-by-url", json={"url": "/uploads/..\\segredo.env"})
+        assert res.json() == {"deleted": False}
+
+
+def test_delete_stored_image_supabase_monta_url_e_headers(monkeypatch):
+    from app import storage
+
+    captured = {}
+
+    class FakeResponse:
+        status_code = 200
+
+    class FakeClient:
+        def __init__(self, timeout=None):
+            pass
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def delete(self, url, headers):
+            captured["url"] = url
+            captured["headers"] = headers
+            return FakeResponse()
+
+    monkeypatch.setattr(config, "SUPABASE_URL", "https://proj.supabase.co")
+    monkeypatch.setattr(config, "SUPABASE_SERVICE_ROLE_KEY", "service-role-secret")
+    monkeypatch.setattr(config, "SUPABASE_STORAGE_BUCKET", "tabletop-assets")
+    monkeypatch.setattr(storage.httpx, "Client", FakeClient)
+
+    ok = storage.delete_stored_image(
+        "https://proj.supabase.co/storage/v1/object/public/tabletop-assets/map/abc.png"
+    )
+    assert ok is True
+    assert captured["url"] == "https://proj.supabase.co/storage/v1/object/tabletop-assets/map/abc.png"
+    assert captured["headers"]["Authorization"] == "Bearer service-role-secret"
+
+    assert storage.delete_stored_image("https://outro-cdn.example.com/x.png") is False

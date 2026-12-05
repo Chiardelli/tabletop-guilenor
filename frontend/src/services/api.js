@@ -54,5 +54,11 @@ export const api = {
       method: 'POST',
       body: form
     });
+  },
+  deleteAssetByUrl(url) {
+    return request('/api/assets/delete-by-url', {
+      method: 'POST',
+      body: JSON.stringify({ url })
+    });
   }
 };

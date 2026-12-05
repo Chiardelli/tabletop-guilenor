@@ -30,6 +30,7 @@ import { localPersistence } from '../services/localPersistence.js';
 import { createRealtimeClient } from '../services/realtime.js';
 
 const MAX_UNDO = 35;
+const ASSET_CLEANUP_GRACE_MS = 10 * 60 * 1000; // janela para desfazer antes de apagar o arquivo
 let nextBurstId = 1;
 
 function clonePlain(obj) {
@@ -65,6 +66,7 @@ export const useTabletopStore = defineStore('tabletop', {
     _announceTimer: null,
     _toastTimer: null,
     _burstTimers: new Map(),
+    _pendingAssetCleanup: new Map(),
     _isPlayerOnly: false
   }),
 
@@ -221,6 +223,10 @@ export const useTabletopStore = defineStore('tabletop', {
         clearTimeout(timer);
       }
       this._burstTimers.clear();
+      for (const timer of this._pendingAssetCleanup.values()) {
+        clearTimeout(timer);
+      }
+      this._pendingAssetCleanup.clear();
     },
 
     notify(message) {
@@ -366,28 +372,56 @@ export const useTabletopStore = defineStore('tabletop', {
     },
 
     removeMap(mapId) {
+      const map = this.data.maps.find((m) => m.id === mapId);
       this._pushUndo();
       if (!removeMapFromState(this.data, mapId)) {
         this.undoStack.pop();
         return;
       }
       this.syncState(null, true);
+      this._releaseAssetIfOrphaned(map?.src);
     },
 
     removeScene(sceneId) {
+      const scene = this.data.scenes.find((s) => s.id === sceneId);
       this._pushUndo();
       if (!removeSceneFromState(this.data, sceneId)) {
         this.undoStack.pop();
         return;
       }
       this.syncState(null, true);
+      this._releaseAssetIfOrphaned(scene?.src);
     },
 
     removeLibraryToken(libId) {
-      if (!this.data.libraryTokens.some((t) => t.id === libId)) return;
+      const libTok = this.data.libraryTokens.find((t) => t.id === libId);
+      if (!libTok) return;
       this._pushUndo();
       this.data.libraryTokens = this.data.libraryTokens.filter((t) => t.id !== libId);
       this.syncState(null, true);
+      this._releaseAssetIfOrphaned(libTok.src);
+    },
+
+    // Agenda a remocao do arquivo do Storage quando nada mais usa a imagem.
+    // A exclusao so acontece apos um periodo de carencia e re-verifica as
+    // referencias na hora: se o Mestre desfizer (Ctrl+Z) dentro da janela,
+    // o item volta ao estado e o arquivo e preservado.
+    _releaseAssetIfOrphaned(src) {
+      if (typeof src !== 'string' || !src) return;
+      if (!src.startsWith('/uploads/') && !src.startsWith('http')) return;
+      if (this._pendingAssetCleanup.has(src)) return;
+      const timer = setTimeout(() => {
+        this._pendingAssetCleanup.delete(src);
+        const stillUsed =
+          this.data.maps.some((m) => m.src === src) ||
+          this.data.scenes.some((s) => s.src === src) ||
+          this.data.libraryTokens.some((t) => t.src === src) ||
+          this.data.boardTokens.some((t) => t.src === src);
+        if (!stillUsed) {
+          api.deleteAssetByUrl(src).catch(() => {});
+        }
+      }, ASSET_CLEANUP_GRACE_MS);
+      this._pendingAssetCleanup.set(src, timer);
     },
 
     importCampaignState(incomingState) {

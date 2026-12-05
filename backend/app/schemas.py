@@ -88,3 +88,7 @@ class UploadedAssetOut(BaseModel):
     created_at: datetime
 
     model_config = {"from_attributes": True}
+
+
+class AssetDeleteIn(BaseModel):
+    url: str = Field(min_length=1, max_length=500)

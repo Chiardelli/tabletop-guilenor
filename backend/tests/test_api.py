@@ -240,3 +240,20 @@ def test_supabase_storage_upload_returns_public_url(monkeypatch):
     assert captured["url"] == "https://proj.supabase.co/storage/v1/object/tabletop-assets/map/abc123.png"
     assert captured["headers"]["Authorization"] == "Bearer service-role-secret"
     assert captured["content"] == b"png-bytes"
+
+
+def test_supabase_url_normalization_strips_api_suffixes(monkeypatch):
+    import importlib
+
+    try:
+        monkeypatch.setenv("SUPABASE_URL", "https://proj.supabase.co/rest/v1")
+        assert importlib.reload(config).SUPABASE_URL == "https://proj.supabase.co"
+
+        monkeypatch.setenv("SUPABASE_URL", "https://proj.supabase.co/storage/v1/")
+        assert importlib.reload(config).SUPABASE_URL == "https://proj.supabase.co"
+
+        monkeypatch.setenv("SUPABASE_URL", "https://proj.supabase.co")
+        assert importlib.reload(config).SUPABASE_URL == "https://proj.supabase.co"
+    finally:
+        monkeypatch.undo()
+        importlib.reload(config)

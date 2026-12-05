@@ -5683,3 +5683,164 @@ html[data-theme="parchment"] .stage-empty-player {
   font-size: 12px;
   line-height: 1.4;
 }
+
+
+/* ==========================================================================
+   CAMADA DE DESENHO TÁTICO (Mestre desenha, jogadores veem ao vivo)
+   ========================================================================== */
+.stage-draw-layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 5;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.draw-stroke {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+}
+
+.draw-stroke.is-live {
+  filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.35)) drop-shadow(0 1px 2px rgba(0, 0, 0, 0.55));
+}
+
+.draw-hit {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 18;
+  pointer-events: stroke;
+  cursor: pointer;
+}
+
+.draw-hit:hover ~ .draw-stroke {
+  opacity: 0.4;
+}
+
+.gm-battle-stage.draw-mode {
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.gm-battle-stage.draw-mode.draw-erase {
+  cursor: cell;
+}
+
+.gm-battle-stage.draw-mode .stage-tokens-layer {
+  pointer-events: none;
+}
+
+/* Barra flutuante de ferramentas de desenho */
+.draw-toolbar {
+  position: absolute;
+  left: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  z-index: 15;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 8px;
+  background: var(--surface-glass);
+  border: 1px solid var(--border-subtle);
+  border-radius: 14px;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+  animation: drawToolbarIn 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes drawToolbarIn {
+  from {
+    opacity: 0;
+    transform: translate(-10px, -50%);
+  }
+  to {
+    opacity: 1;
+    transform: translate(0, -50%);
+  }
+}
+
+.draw-tool-btn {
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: color 0.18s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.draw-tool-btn:hover {
+  color: var(--text-main);
+  background: rgba(212, 166, 86, 0.12);
+}
+
+.draw-tool-btn.active {
+  color: var(--accent-bright);
+  background: rgba(212, 166, 86, 0.18);
+  border-color: var(--border-strong);
+  box-shadow: 0 0 12px var(--accent-glow);
+}
+
+.draw-tool-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+  background: transparent;
+  box-shadow: none;
+}
+
+.draw-tool-btn.confirm-armed {
+  width: auto;
+  padding: 0 10px;
+  grid-auto-flow: column;
+  gap: 6px;
+  color: #fca5a5;
+  background: rgba(185, 28, 28, 0.28);
+  border-color: rgba(248, 113, 113, 0.55);
+}
+
+.draw-confirm-label {
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.draw-toolbar-sep {
+  width: 22px;
+  height: 1px;
+  background: var(--border-subtle);
+  margin: 2px 0;
+}
+
+.draw-swatch {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.16);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.draw-swatch:hover {
+  transform: scale(1.16);
+}
+
+.draw-swatch.active {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 2px var(--accent), 0 0 10px var(--accent-glow);
+}
+
+.draw-width-btn .draw-width-dot {
+  display: block;
+  border-radius: 50%;
+  background: currentColor;
+}

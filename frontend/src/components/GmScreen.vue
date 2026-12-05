@@ -29,10 +29,20 @@
               class="tool-chip"
               :class="{ active: store.pingMode }"
               title="Enviar sinal visual no mapa (ou use Shift+Clique / Botão Direito)"
-              @click="store.pingMode = !store.pingMode"
+              @click="store.togglePingMode()"
             >
               <SvgIcon name="target" size="xs" />
               <span>Ping</span>
+            </button>
+            <button
+              type="button"
+              class="tool-chip"
+              :class="{ active: store.drawMode }"
+              title="Desenhar no mapa — traços visíveis para os jogadores (Atalho: D)"
+              @click="store.toggleDrawMode()"
+            >
+              <SvgIcon name="pen" size="xs" />
+              <span>Desenhar</span>
             </button>
           </div>
         </div>

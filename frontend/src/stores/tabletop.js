@@ -10,6 +10,14 @@ import {
   removeSceneFromState,
   toggleConditionInList
 } from '../domain/campaign.js';
+import {
+  DRAW_COLORS,
+  DRAW_WIDTHS,
+  MAX_DRAWINGS,
+  MAX_STROKE_POINTS,
+  appendStrokePoint,
+  buildStroke
+} from '../domain/drawing.js';
 import { snapCoordinates } from '../domain/grid.js';
 import {
   advanceTurnState,
@@ -42,6 +50,12 @@ export const useTabletopStore = defineStore('tabletop', {
     turnAnnouncement: { visible: false, name: '' },
     toastMessage: '',
     pingMode: false,
+    drawMode: false,
+    drawTool: 'pen',
+    drawColor: DRAW_COLORS[1].color,
+    drawWidth: DRAW_WIDTHS[1].value,
+    liveStroke: null,
+    remoteStrokes: {},
     draggingTokenId: null,
     undoStack: [],
     _realtime: null,
@@ -96,6 +110,9 @@ export const useTabletopStore = defineStore('tabletop', {
       this.dispose();
       this.sessionId = sessionId || DEFAULT_SESSION_ID;
       this._isPlayerOnly = isPlayerOnly;
+      this.drawMode = false;
+      this.liveStroke = null;
+      this.remoteStrokes = {};
 
       if (!isPlayerOnly) {
         this.authChecking = true;
@@ -164,6 +181,9 @@ export const useTabletopStore = defineStore('tabletop', {
           },
           onBurst: (burstType, x, y) => {
             this.pushLocalBurst(burstType, x, y);
+          },
+          onDrawLive: (msg) => {
+            this.onRemoteDrawLive(msg);
           }
         }
       });
@@ -192,6 +212,8 @@ export const useTabletopStore = defineStore('tabletop', {
     dispose() {
       this._realtime?.close();
       this._realtime = null;
+      this.liveStroke = null;
+      this.remoteStrokes = {};
       clearTimeout(this._saveTimer);
       clearTimeout(this._announceTimer);
       clearTimeout(this._toastTimer);
@@ -383,6 +405,120 @@ export const useTabletopStore = defineStore('tabletop', {
     updateGrid(patch) {
       Object.assign(this.data, patch);
       this.syncState();
+    },
+
+    togglePingMode(force = null) {
+      const next = force === null ? !this.pingMode : Boolean(force);
+      this.pingMode = next;
+      if (next) this.toggleDrawMode(false);
+    },
+
+    toggleDrawMode(force = null) {
+      const next = force === null ? !this.drawMode : Boolean(force);
+      if (next === this.drawMode) return;
+      this.drawMode = next;
+      if (next) {
+        this.pingMode = false;
+      } else {
+        this.cancelLiveStroke();
+      }
+    },
+
+    setDrawTool(tool) {
+      this.drawTool = tool === 'eraser' ? 'eraser' : 'pen';
+    },
+
+    setDrawColor(color) {
+      this.drawColor = color;
+      this.drawTool = 'pen';
+    },
+
+    setDrawWidth(width) {
+      this.drawWidth = width;
+    },
+
+    beginStroke(x, y) {
+      if (!this.drawMode || this.drawTool !== 'pen' || this._isPlayerOnly) return;
+      if (this.liveStroke) this.finishStroke();
+      const stroke = buildStroke({
+        mapId: this.activeMap?.id ?? null,
+        color: this.drawColor,
+        width: this.drawWidth
+      });
+      if (!appendStrokePoint(stroke.points, x, y)) return;
+      this.liveStroke = stroke;
+      this._realtime?.send({ type: 'DRAW_LIVE', phase: 'start', stroke });
+    },
+
+    extendStroke(x, y) {
+      const stroke = this.liveStroke;
+      if (!stroke) return;
+      const point = appendStrokePoint(stroke.points, x, y);
+      if (!point) return;
+      if (stroke.points.length >= MAX_STROKE_POINTS) {
+        this.finishStroke();
+        this.beginStroke(point[0], point[1]);
+        return;
+      }
+      this._realtime?.send({ type: 'DRAW_LIVE', phase: 'point', strokeId: stroke.id, point });
+    },
+
+    finishStroke() {
+      const stroke = this.liveStroke;
+      if (!stroke) return;
+      this.liveStroke = null;
+      if (!stroke.points.length) {
+        this._realtime?.send({ type: 'DRAW_LIVE', phase: 'end', strokeId: stroke.id });
+        return;
+      }
+      this._pushUndo();
+      if (!Array.isArray(this.data.drawings)) this.data.drawings = [];
+      if (this.data.drawings.length >= MAX_DRAWINGS) this.data.drawings.shift();
+      this.data.drawings.push(stroke);
+      this.syncState(null, true);
+      this._realtime?.send({ type: 'DRAW_LIVE', phase: 'end', strokeId: stroke.id });
+    },
+
+    cancelLiveStroke() {
+      const stroke = this.liveStroke;
+      if (!stroke) return;
+      this.liveStroke = null;
+      this._realtime?.send({ type: 'DRAW_LIVE', phase: 'end', strokeId: stroke.id });
+    },
+
+    eraseStroke(strokeId) {
+      if (this._isPlayerOnly) return;
+      const list = this.data.drawings;
+      if (!Array.isArray(list) || !list.some((d) => d.id === strokeId)) return;
+      this._pushUndo();
+      this.data.drawings = list.filter((d) => d.id !== strokeId);
+      this.syncState(null, true);
+    },
+
+    clearMapDrawings() {
+      if (this._isPlayerOnly) return;
+      const mapId = this.activeMap?.id ?? null;
+      const list = Array.isArray(this.data.drawings) ? this.data.drawings : [];
+      if (!list.some((d) => d.mapId === mapId)) return;
+      this._pushUndo();
+      this.data.drawings = list.filter((d) => d.mapId !== mapId);
+      this.syncState(null, true);
+      this.notify('Desenhos deste mapa foram apagados. Use Desfazer (Ctrl+Z) para recuperar.');
+    },
+
+    onRemoteDrawLive(msg) {
+      if (msg.phase === 'start' && msg.stroke?.id) {
+        this.remoteStrokes = { ...this.remoteStrokes, [msg.stroke.id]: msg.stroke };
+      } else if (msg.phase === 'point' && msg.strokeId) {
+        const stroke = this.remoteStrokes[msg.strokeId];
+        if (stroke && Array.isArray(msg.point) && stroke.points.length < MAX_STROKE_POINTS) {
+          stroke.points.push(msg.point);
+        }
+      } else if (msg.phase === 'end' && msg.strokeId) {
+        const next = { ...this.remoteStrokes };
+        delete next[msg.strokeId];
+        this.remoteStrokes = next;
+      }
     },
 
     selectToken(tokenId) {

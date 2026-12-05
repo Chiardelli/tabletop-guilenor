@@ -3,9 +3,15 @@
     ref="stageRef"
     :class="[
       isGm ? 'gm-battle-stage' : 'battle-stage',
-      { 'ping-cursor': isGm && store.pingMode, 'is-drop-target': isDropTarget }
+      {
+        'ping-cursor': isGm && store.pingMode,
+        'is-drop-target': isDropTarget,
+        'draw-mode': drawActive,
+        'draw-erase': drawActive && store.drawTool === 'eraser'
+      }
     ]"
     @click="onStageClick"
+    @pointerdown="onStagePointerDown"
     @contextmenu="onStageRightClick"
     @dragover="onDragOver"
     @dragleave="isDropTarget = false"
@@ -22,6 +28,27 @@
 
     <div class="stage-grid-overlay" :style="gridStyle"></div>
     <div v-if="!isGm" class="stage-ambient-layer" aria-hidden="true"></div>
+
+    <svg class="stage-draw-layer" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <g v-for="stroke in renderStrokes" :key="stroke.id">
+        <path
+          v-if="eraserActive"
+          class="draw-hit"
+          :d="stroke.d"
+          vector-effect="non-scaling-stroke"
+          @pointerdown="eraseStrokeById(stroke.id)"
+          @pointerenter="onStrokePointerEnter(stroke.id)"
+        />
+        <path
+          class="draw-stroke"
+          :class="{ 'is-live': stroke.live }"
+          :d="stroke.d"
+          :stroke="stroke.color"
+          :stroke-width="stroke.width"
+          vector-effect="non-scaling-stroke"
+        />
+      </g>
+    </svg>
 
     <div v-if="!store.activeMap && !visibleTokens.length" class="stage-empty-overlay">
       <div v-if="isGm" class="stage-empty-card">
@@ -70,13 +97,17 @@
         :style="{ left: `${burst.x}%`, top: `${burst.y}%` }"
       ></div>
     </div>
+
+    <DrawingToolbar v-if="drawActive" />
   </div>
 </template>
 
 <script setup>
 import { computed, onBeforeUnmount, ref } from 'vue';
+import { buildStrokePath, strokesForMap } from '../domain/drawing.js';
 import { clamp, computeGridStyle } from '../domain/grid.js';
 import { useTabletopStore } from '../stores/tabletop.js';
+import DrawingToolbar from './DrawingToolbar.vue';
 import SvgIcon from './SvgIcon.vue';
 import TokenItem from './TokenItem.vue';
 
@@ -89,10 +120,35 @@ defineEmits(['open-import']);
 const store = useTabletopStore();
 const stageRef = ref(null);
 const isDropTarget = ref(false);
+const eraseDrag = ref(false);
 let cleanupActiveDrag = null;
+let cleanupActiveDraw = null;
 
 onBeforeUnmount(() => {
   cleanupActiveDrag?.();
+  cleanupActiveDraw?.();
+});
+
+const drawActive = computed(() => props.isGm && store.drawMode);
+const eraserActive = computed(() => drawActive.value && store.drawTool === 'eraser');
+const currentMapId = computed(() => store.activeMap?.id ?? null);
+
+const renderStrokes = computed(() => {
+  const committed = strokesForMap(store.data.drawings, currentMapId.value).map((s) => ({
+    ...s,
+    d: buildStrokePath(s.points)
+  }));
+  const committedIds = new Set(committed.map((s) => s.id));
+  for (const remote of Object.values(store.remoteStrokes)) {
+    if (remote.mapId === currentMapId.value && !committedIds.has(remote.id)) {
+      committed.push({ ...remote, d: buildStrokePath(remote.points), live: true });
+    }
+  }
+  const live = store.liveStroke;
+  if (live && live.mapId === currentMapId.value && !committedIds.has(live.id)) {
+    committed.push({ ...live, d: buildStrokePath(live.points), live: true });
+  }
+  return committed;
 });
 
 const visibleTokens = computed(() =>
@@ -120,8 +176,71 @@ function coordsFromEvent(ev) {
   };
 }
 
+function rawCoordsFromEvent(ev) {
+  const rect = stageRef.value.getBoundingClientRect();
+  return {
+    x: clamp(((ev.clientX - rect.left) / rect.width) * 100, 0, 100),
+    y: clamp(((ev.clientY - rect.top) / rect.height) * 100, 0, 100)
+  };
+}
+
+function onStagePointerDown(ev) {
+  if (!drawActive.value || ev.button !== 0) return;
+  ev.preventDefault();
+
+  if (eraserActive.value) {
+    eraseDrag.value = true;
+    const stopErase = () => {
+      eraseDrag.value = false;
+      window.removeEventListener('pointerup', stopErase);
+      window.removeEventListener('pointercancel', stopErase);
+      cleanupActiveDraw = null;
+    };
+    cleanupActiveDraw?.();
+    cleanupActiveDraw = stopErase;
+    window.addEventListener('pointerup', stopErase);
+    window.addEventListener('pointercancel', stopErase);
+    return;
+  }
+
+  const start = rawCoordsFromEvent(ev);
+  store.beginStroke(start.x, start.y);
+
+  const onMove = (moveEv) => {
+    const pos = rawCoordsFromEvent(moveEv);
+    store.extendStroke(pos.x, pos.y);
+  };
+  const cleanup = () => {
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', onUp);
+    cleanupActiveDraw = null;
+  };
+  const onUp = () => {
+    cleanup();
+    store.finishStroke();
+  };
+
+  cleanupActiveDraw?.();
+  cleanupActiveDraw = cleanup;
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', onUp);
+}
+
+function eraseStrokeById(strokeId) {
+  if (!eraserActive.value) return;
+  store.eraseStroke(strokeId);
+}
+
+function onStrokePointerEnter(strokeId) {
+  if (eraserActive.value && eraseDrag.value) {
+    store.eraseStroke(strokeId);
+  }
+}
+
 function onStageClick(ev) {
-  if (!props.isGm) return;
+  if (!props.isGm || store.drawMode) return;
   if (!store.pingMode && !ev.shiftKey) return;
   const { x, y } = coordsFromEvent(ev);
   store.triggerBurst('ping', x, y);
@@ -135,7 +254,7 @@ function onStageRightClick(ev) {
 }
 
 function startTokenDrag({ ev, token }) {
-  if (ev.button === 2 || ev.shiftKey || store.pingMode || ev.button !== 0) return;
+  if (ev.button === 2 || ev.shiftKey || store.pingMode || store.drawMode || ev.button !== 0) return;
   ev.stopPropagation();
   store.selectToken(token.id);
 

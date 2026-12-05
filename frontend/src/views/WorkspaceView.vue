@@ -118,6 +118,7 @@ function onFullscreenChange() {
 
 function onKeyDown(ev) {
   if (ev.key === 'Escape' && !props.isExternalPlayer) {
+    store.toggleDrawMode(false);
     exitZen();
     importOpen.value = false;
     return;
@@ -148,7 +149,9 @@ function onKeyDown(ev) {
   } else if (key === 'g') {
     store.updateGrid({ gridEnabled: !store.data.gridEnabled });
   } else if (key === 'p') {
-    store.pingMode = !store.pingMode;
+    store.togglePingMode();
+  } else if (key === 'd') {
+    store.toggleDrawMode();
   }
 }
 

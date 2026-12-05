@@ -30,6 +30,8 @@ export function createRealtimeClient({ sessionId, role, handlers }) {
       handlers.onTokenDrag?.(msg.tokenId, msg.x, msg.y, msg.dragging);
     } else if (msg.type === 'BURST') {
       handlers.onBurst?.(msg.burstType, msg.x, msg.y);
+    } else if (msg.type === 'DRAW_LIVE') {
+      handlers.onDrawLive?.(msg);
     } else if (msg.type === 'PEER_STATUS') {
       handlers.onPeerStatus?.(msg.playersConnected || 0);
     }

@@ -18,6 +18,7 @@ class CampaignStateSchema(BaseModel):
     libraryTokens: list[dict[str, Any]] = Field(default_factory=list, max_length=500)
     boardTokens: list[dict[str, Any]] = Field(default_factory=list, max_length=300)
     turnOrder: list[dict[str, Any]] = Field(default_factory=list, max_length=300)
+    drawings: list[dict[str, Any]] = Field(default_factory=list, max_length=1500)
 
 
 class WsTokenDragMsg(BaseModel):
@@ -38,6 +39,14 @@ class WsBurstMsg(BaseModel):
 class WsTurnAnnounceMsg(BaseModel):
     type: Literal["TURN_ANNOUNCE"]
     name: str = Field(min_length=1, max_length=160)
+
+
+class WsDrawLiveMsg(BaseModel):
+    type: Literal["DRAW_LIVE"]
+    phase: Literal["start", "point", "end"]
+    stroke: dict[str, Any] | None = None
+    strokeId: str | None = Field(default=None, max_length=120)
+    point: list[float] | None = Field(default=None, min_length=2, max_length=2)
 
 
 class SessionSummaryOut(BaseModel):

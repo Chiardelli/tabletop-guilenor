@@ -11,6 +11,13 @@ import {
   sanitizeMediaSrc,
   toggleConditionInList
 } from '../src/domain/campaign.js';
+import {
+  MAX_STROKE_POINTS,
+  appendStrokePoint,
+  buildStrokePath,
+  sanitizeDrawings,
+  strokesForMap
+} from '../src/domain/drawing.js';
 import { computeGridMetrics, snapCoordinates } from '../src/domain/grid.js';
 import {
   advanceTurnState,
@@ -103,4 +110,57 @@ test('sanitizeMediaSrc blocks unsafe schemes and preserves safe image sources', 
   assert.equal(sanitizeMediaSrc('javascript:alert(1)'), '');
   assert.equal(sanitizeMediaSrc('data:image/svg+xml;base64,PHN2Zz4='), '');
   assert.equal(sanitizeMediaSrc('http://evil.example.com/tracker.png'), '');
+});
+
+test('drawing: appendStrokePoint filtra pontos proximos, arredonda e limita o traco', () => {
+  const points = [];
+  assert.deepEqual(appendStrokePoint(points, 10.123, 20.456), [10.12, 20.46]);
+  assert.equal(appendStrokePoint(points, 10.13, 20.47), null);
+  assert.deepEqual(appendStrokePoint(points, 12, 22), [12, 22]);
+  assert.equal(points.length, 2);
+
+  const cheio = Array.from({ length: MAX_STROKE_POINTS }, (_, i) => [i % 100, 0]);
+  assert.equal(appendStrokePoint(cheio, 50, 50), null);
+});
+
+test('drawing: buildStrokePath gera path suavizado e trata casos degenerados', () => {
+  assert.equal(buildStrokePath([]), '');
+  assert.equal(buildStrokePath([[10, 10]]), 'M 10 10 L 10.01 10');
+
+  const d = buildStrokePath([[0, 0], [10, 0], [10, 10], [20, 10]]);
+  assert.ok(d.startsWith('M 0 0'));
+  assert.ok(d.includes('Q 10 0 10 5'));
+  assert.ok(d.endsWith('L 20 10'));
+});
+
+test('drawing: sanitizeDrawings descarta invalidos e clamp valores', () => {
+  const limpo = sanitizeDrawings([
+    { id: 'a', mapId: 'm1', color: '#fff', width: 99, points: [[-5, 120], [50, 50]] },
+    { id: 'b', mapId: null, color: '#dc2626', width: 5, points: [] },
+    { id: 'c', points: 'lixo' },
+    null,
+    { mapId: 'm1', points: [[1, 1]] }
+  ]);
+  assert.equal(limpo.length, 1);
+  assert.deepEqual(limpo[0].points, [[0, 100], [50, 50]]);
+  assert.equal(limpo[0].width, 20);
+  assert.deepEqual(sanitizeDrawings('nao-array'), []);
+});
+
+test('drawing: estado normaliza drawings e remover mapa remove seus tracos', () => {
+  const state = normalizeCampaignState({
+    activeMapId: 'm1',
+    maps: [{ id: 'm1' }, { id: 'm2' }],
+    drawings: [
+      { id: 'd1', mapId: 'm1', color: '#fff', width: 5, points: [[1, 1], [2, 2]] },
+      { id: 'd2', mapId: 'm2', color: '#fff', width: 5, points: [[3, 3], [4, 4]] },
+      { id: 'd3', mapId: null, color: '#fff', width: 5, points: [[5, 5]] }
+    ]
+  });
+  assert.equal(state.drawings.length, 3);
+  assert.equal(strokesForMap(state.drawings, 'm1').length, 1);
+  assert.equal(strokesForMap(state.drawings, null).length, 1);
+
+  removeMapFromState(state, 'm1');
+  assert.deepEqual(state.drawings.map((d) => d.id), ['d2', 'd3']);
 });

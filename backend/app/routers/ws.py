@@ -9,6 +9,7 @@ from app.realtime import realtime_manager
 from app.schemas import (
     CampaignStateSchema,
     WsBurstMsg,
+    WsDrawLiveMsg,
     WsTokenDragMsg,
     WsTurnAnnounceMsg,
 )
@@ -93,6 +94,9 @@ async def session_websocket(websocket: WebSocket, session_id: str, role: str = "
                     await realtime_manager.broadcast(session_id, validated, exclude=websocket)
                 elif msg_type == "BURST":
                     validated = WsBurstMsg.model_validate(msg).model_dump()
+                    await realtime_manager.broadcast(session_id, validated, exclude=websocket)
+                elif msg_type == "DRAW_LIVE":
+                    validated = WsDrawLiveMsg.model_validate(msg).model_dump(exclude_none=True)
                     await realtime_manager.broadcast(session_id, validated, exclude=websocket)
                 elif msg_type == "TURN_ANNOUNCE":
                     validated = WsTurnAnnounceMsg.model_validate(msg).model_dump()

@@ -133,6 +133,7 @@ export function createFallbackState() {
     scenes: [],
     libraryTokens: [],
     boardTokens: [],
-    turnOrder: []
+    turnOrder: [],
+    drawings: []
   };
 }

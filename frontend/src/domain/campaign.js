@@ -1,4 +1,5 @@
 import { createFallbackState } from '../constants.js';
+import { sanitizeDrawings } from './drawing.js';
 import { removeTurnEntryState } from './turnOrder.js';
 
 const SAFE_DATA_IMAGE_RE = /^data:image\/(?:png|jpeg|jpg|webp|gif);base64,[a-z0-9+/=\s]+$/i;
@@ -45,7 +46,8 @@ export function normalizeCampaignState(raw) {
     scenes: Array.isArray(candidate.scenes) ? sanitizeMediaList(candidate.scenes) : base.scenes,
     libraryTokens: Array.isArray(candidate.libraryTokens) ? sanitizeMediaList(candidate.libraryTokens) : base.libraryTokens,
     boardTokens: Array.isArray(candidate.boardTokens) ? sanitizeMediaList(candidate.boardTokens) : base.boardTokens,
-    turnOrder: Array.isArray(candidate.turnOrder) ? candidate.turnOrder : base.turnOrder
+    turnOrder: Array.isArray(candidate.turnOrder) ? candidate.turnOrder : base.turnOrder,
+    drawings: Array.isArray(candidate.drawings) ? sanitizeDrawings(candidate.drawings) : base.drawings
   };
 }
 
@@ -120,6 +122,9 @@ export function removeMapFromState(data, mapId) {
   const existed = data.maps.some((m) => m.id === mapId);
   if (!existed) return false;
   data.maps = data.maps.filter((m) => m.id !== mapId);
+  if (Array.isArray(data.drawings)) {
+    data.drawings = data.drawings.filter((d) => d.mapId !== mapId);
+  }
   if (data.activeMapId === mapId) {
     data.activeMapId = data.maps[0]?.id ?? null;
   }

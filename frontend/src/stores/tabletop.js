@@ -27,6 +27,7 @@ import {
   sortTurnOrderByInit
 } from '../domain/turnOrder.js';
 import { api } from '../services/api.js';
+import { optimizeImageForUpload } from '../services/imageOptimizer.js';
 import { localPersistence } from '../services/localPersistence.js';
 import { createRealtimeClient } from '../services/realtime.js';
 
@@ -730,7 +731,8 @@ export const useTabletopStore = defineStore('tabletop', {
     async _resolveAssetSrc(file, fallbackDataUrl, category) {
       if (file) {
         try {
-          const uploaded = await api.uploadAsset(file, category);
+          const optimized = await optimizeImageForUpload(file, category);
+          const uploaded = await api.uploadAsset(optimized, category);
           return uploaded.url;
         } catch (err) {
           if (!import.meta.env.DEV) {

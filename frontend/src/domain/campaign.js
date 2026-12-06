@@ -39,13 +39,24 @@ export function normalizeCampaignState(raw) {
     ? raw.state
     : raw;
 
+  const maps = Array.isArray(candidate.maps) ? sanitizeMediaList(candidate.maps) : base.maps;
+  // Tokens antigos nao tinham mapId (eram globais): vincula ao mapa ativo
+  // (ou ao primeiro mapa) para que cada cena passe a ter seus proprios tokens.
+  const legacyMapId = maps.some((m) => m.id === candidate.activeMapId)
+    ? candidate.activeMapId
+    : maps[0]?.id ?? null;
+  const boardTokens = (Array.isArray(candidate.boardTokens)
+    ? sanitizeMediaList(candidate.boardTokens)
+    : base.boardTokens
+  ).map((t) => (t.mapId ? t : { ...t, mapId: legacyMapId }));
+
   return {
     ...base,
     ...candidate,
-    maps: Array.isArray(candidate.maps) ? sanitizeMediaList(candidate.maps) : base.maps,
+    maps,
     scenes: Array.isArray(candidate.scenes) ? sanitizeMediaList(candidate.scenes) : base.scenes,
     libraryTokens: Array.isArray(candidate.libraryTokens) ? sanitizeMediaList(candidate.libraryTokens) : base.libraryTokens,
-    boardTokens: Array.isArray(candidate.boardTokens) ? sanitizeMediaList(candidate.boardTokens) : base.boardTokens,
+    boardTokens,
     turnOrder: Array.isArray(candidate.turnOrder) ? candidate.turnOrder : base.turnOrder,
     drawings: Array.isArray(candidate.drawings) ? sanitizeDrawings(candidate.drawings) : base.drawings
   };
@@ -62,7 +73,7 @@ export function isValidCampaignImport(raw) {
   );
 }
 
-export function buildBoardTokenFromLibrary(libTok, pos, existingTokens) {
+export function buildBoardTokenFromLibrary(libTok, pos, existingTokens, mapId = null) {
   const countSame = existingTokens.filter((t) => t.libId === libTok.id).length;
   const suffix = countSame > 0 ? ` #${countSame + 1}` : '';
   const shortBase = libTok.name.split(',')[0].trim();
@@ -70,6 +81,7 @@ export function buildBoardTokenFromLibrary(libTok, pos, existingTokens) {
   return {
     id: `tok-${Date.now()}-${Math.floor(Math.random() * 9999)}`,
     libId: libTok.id,
+    mapId,
     name: `${shortBase}${suffix}`,
     fullName: `${libTok.name}${suffix}`,
     src: libTok.src,
@@ -105,6 +117,12 @@ export function toggleConditionInList(vfxList, condKey) {
     : [...vfxList, condKey];
 }
 
+// Tokens sem mapId (mesa em branco, sem mapa ativo) aparecem em qualquer mapa.
+export function tokensForMap(boardTokens, mapId) {
+  if (!Array.isArray(boardTokens)) return [];
+  return boardTokens.filter((t) => t && (!t.mapId || t.mapId === mapId));
+}
+
 export function removeBoardTokenFromState(data, tokenId) {
   data.boardTokens = data.boardTokens.filter((t) => t.id !== tokenId);
   const turnIdx = data.turnOrder.findIndex((e) => e.tokenId === tokenId);
@@ -124,6 +142,19 @@ export function removeMapFromState(data, mapId) {
   data.maps = data.maps.filter((m) => m.id !== mapId);
   if (Array.isArray(data.drawings)) {
     data.drawings = data.drawings.filter((d) => d.mapId !== mapId);
+  }
+  const removedTokenIds = new Set(
+    data.boardTokens.filter((t) => t.mapId === mapId).map((t) => t.id)
+  );
+  if (removedTokenIds.size) {
+    data.boardTokens = data.boardTokens.filter((t) => !removedTokenIds.has(t.id));
+    data.turnOrder = data.turnOrder.filter((e) => !removedTokenIds.has(e.tokenId));
+    if (removedTokenIds.has(data.selectedTokenId)) {
+      data.selectedTokenId = null;
+    }
+    if (data.activeTurnIndex >= data.turnOrder.length) {
+      data.activeTurnIndex = Math.max(0, data.turnOrder.length - 1);
+    }
   }
   if (data.activeMapId === mapId) {
     data.activeMapId = data.maps[0]?.id ?? null;

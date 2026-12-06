@@ -8,7 +8,8 @@ import {
   removeBoardTokenFromState,
   removeMapFromState,
   removeSceneFromState,
-  toggleConditionInList
+  toggleConditionInList,
+  tokensForMap
 } from '../domain/campaign.js';
 import {
   DRAW_COLORS,
@@ -88,7 +89,8 @@ export const useTabletopStore = defineStore('tabletop', {
     },
     availableTurnTokens(state) {
       const inOrder = new Set(state.data.turnOrder.map((e) => e.tokenId));
-      return state.data.boardTokens.filter((t) => !inOrder.has(t.id));
+      return tokensForMap(state.data.boardTokens, this.activeMap?.id ?? null)
+        .filter((t) => !inOrder.has(t.id));
     },
     currentCurtain(state) {
       const idx = (state.data.curtainVariant || 0) % CURTAIN_SCENES.length;
@@ -352,6 +354,10 @@ export const useTabletopStore = defineStore('tabletop', {
       if (map.defaultCols) this.data.gridCols = map.defaultCols;
       this.data.gridOffsetX = 0;
       this.data.gridOffsetY = 0;
+      const selected = this.data.boardTokens.find((t) => t.id === this.data.selectedTokenId);
+      if (selected?.mapId && selected.mapId !== map.id) {
+        this.data.selectedTokenId = null;
+      }
       this.syncState(null, true);
     },
 
@@ -587,7 +593,12 @@ export const useTabletopStore = defineStore('tabletop', {
       const rawX = dropCoords ? dropCoords.x : 48 + (Math.random() * 14 - 7);
       const rawY = dropCoords ? dropCoords.y : 48 + (Math.random() * 14 - 7);
       const pos = this._snap(rawX, rawY, libTok.defaultSize || 1);
-      const newTok = buildBoardTokenFromLibrary(libTok, pos, this.data.boardTokens);
+      const newTok = buildBoardTokenFromLibrary(
+        libTok,
+        pos,
+        this.data.boardTokens,
+        this.activeMap?.id ?? null
+      );
 
       this.data.boardTokens.push(newTok);
       this.data.selectedTokenId = newTok.id;

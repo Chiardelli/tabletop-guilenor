@@ -104,6 +104,7 @@
 
 <script setup>
 import { computed, onBeforeUnmount, ref } from 'vue';
+import { tokensForMap } from '../domain/campaign.js';
 import { buildStrokePath, strokesForMap } from '../domain/drawing.js';
 import { clamp, computeGridStyle } from '../domain/grid.js';
 import { useTabletopStore } from '../stores/tabletop.js';
@@ -151,11 +152,10 @@ const renderStrokes = computed(() => {
   return committed;
 });
 
-const visibleTokens = computed(() =>
-  props.isGm
-    ? store.data.boardTokens
-    : store.data.boardTokens.filter((t) => !t.hidden)
-);
+const visibleTokens = computed(() => {
+  const onMap = tokensForMap(store.data.boardTokens, currentMapId.value);
+  return props.isGm ? onMap : onMap.filter((t) => !t.hidden);
+});
 
 const gridStyle = computed(() =>
   computeGridStyle({

@@ -9,7 +9,8 @@ import {
   removeMapFromState,
   removeSceneFromState,
   sanitizeMediaSrc,
-  toggleConditionInList
+  toggleConditionInList,
+  tokensForMap
 } from '../src/domain/campaign.js';
 import {
   MAX_STROKE_POINTS,
@@ -163,4 +164,46 @@ test('drawing: estado normaliza drawings e remover mapa remove seus tracos', () 
 
   removeMapFromState(state, 'm1');
   assert.deepEqual(state.drawings.map((d) => d.id), ['d2', 'd3']);
+});
+
+test('board tokens ficam vinculados ao mapa ativo e nao vazam entre mapas', () => {
+  const tok = buildBoardTokenFromLibrary(
+    { id: 'lib-1', name: 'Goblin', role: 'Monstro', src: 'x.png', defaultSize: 1 },
+    { x: 50, y: 50 },
+    [],
+    'm1'
+  );
+  assert.equal(tok.mapId, 'm1');
+
+  // Tokens legados (sem mapId) sao vinculados ao mapa ativo na normalizacao
+  const state = normalizeCampaignState({
+    activeMapId: 'm2',
+    maps: [{ id: 'm1' }, { id: 'm2' }],
+    selectedTokenId: 't1',
+    activeTurnIndex: 1,
+    boardTokens: [
+      { id: 't1', src: 'a.png' },
+      { id: 't2', src: 'b.png', mapId: 'm1' },
+      { id: 't3', src: 'c.png', mapId: 'm2' }
+    ],
+    turnOrder: [
+      { tokenId: 't2', init: 18 },
+      { tokenId: 't1', init: 12 }
+    ]
+  });
+  assert.equal(state.boardTokens.find((t) => t.id === 't1').mapId, 'm2');
+  assert.equal(state.boardTokens.find((t) => t.id === 't2').mapId, 'm1');
+
+  assert.deepEqual(tokensForMap(state.boardTokens, 'm1').map((t) => t.id), ['t2']);
+  assert.deepEqual(tokensForMap(state.boardTokens, 'm2').map((t) => t.id), ['t1', 't3']);
+  // Token sem mapId (mesa em branco) aparece em qualquer mapa
+  assert.deepEqual(tokensForMap([{ id: 'tx' }], 'm1').map((t) => t.id), ['tx']);
+
+  // Remover um mapa remove os tokens dele e limpa turnos/selecao
+  removeMapFromState(state, 'm2');
+  assert.deepEqual(state.boardTokens.map((t) => t.id), ['t2']);
+  assert.deepEqual(state.turnOrder.map((e) => e.tokenId), ['t2']);
+  assert.equal(state.activeTurnIndex, 0);
+  assert.equal(state.selectedTokenId, null);
+  assert.equal(state.activeMapId, 'm1');
 });
